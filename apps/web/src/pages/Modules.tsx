@@ -42,7 +42,7 @@ const MODULES: ModuleCard[] = [
     icon: '✷',
     copy: 'One assistant that understands your workspace and routes work to the right module.',
     phase: 'Phase 2',
-    status: 'next',
+    status: 'live',
   },
   {
     key: 'business',
