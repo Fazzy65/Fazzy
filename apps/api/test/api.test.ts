@@ -596,3 +596,144 @@ test('website builder generates pages and exports escaped, downloadable HTML', a
   const gone = await app.inject({ method: 'GET', url: '/api/v1/sites', headers: { cookie } });
   assert.equal(gone.json().sites.length, 0);
 });
+
+test('digital product creator builds a structured product and exports markdown', async () => {
+  const { cookie } = await signUp('products-owner@moneva.test', 'Product Owner', 'Product Workspace');
+
+  const created = await app.inject({
+    method: 'POST',
+    url: '/api/v1/products',
+    headers: { cookie },
+    payload: {
+      kind: 'ebook',
+      title: 'Freelance Starter Kit',
+      topic: 'start a freelance design business without quitting your job',
+      audience: 'new designers',
+      tone: 'practical',
+      currency: 'GBP',
+      price: 19,
+    },
+  });
+  assert.equal(created.statusCode, 201);
+  const product = created.json().product;
+  assert.equal(product.listing, null, 'a new product is not listed yet');
+  assert.ok(product.doc.sections.length >= 4, 'the generated product has structured sections');
+  assert.ok(product.doc.sections[0].bullets.length > 0, 'sections carry actionable bullets');
+  assert.ok(product.doc.launchSteps.length >= 3, 'a launch plan is included');
+
+  const list = await app.inject({ method: 'GET', url: '/api/v1/products', headers: { cookie } });
+  assert.equal(list.statusCode, 200);
+  assert.equal(list.json().products.length, 1);
+
+  const exported = await app.inject({
+    method: 'GET',
+    url: `/api/v1/products/${product.id}/export`,
+    headers: { cookie },
+  });
+  assert.equal(exported.statusCode, 200);
+  assert.match(String(exported.headers['content-type']), /text\/markdown/);
+  assert.match(String(exported.headers['content-disposition']), /freelance-starter-kit\.md/);
+  assert.match(exported.body, /Freelance Starter Kit/);
+
+  const other = await signUp('products-other@moneva.test', 'Other Tester', 'Other Workspace');
+  const crossOrg = await app.inject({
+    method: 'GET',
+    url: `/api/v1/products/${product.id}`,
+    headers: { cookie: other.cookie },
+  });
+  assert.equal(crossOrg.statusCode, 404, 'products stay scoped to their workspace');
+
+  const removed = await app.inject({
+    method: 'DELETE',
+    url: `/api/v1/products/${product.id}`,
+    headers: { cookie },
+  });
+  assert.equal(removed.statusCode, 204);
+
+  const empty = await app.inject({ method: 'GET', url: '/api/v1/products', headers: { cookie } });
+  assert.equal(empty.json().products.length, 0);
+});
+
+test('marketplace purchase splits a 15% commission and records both ledgers', async () => {
+  const seller = await signUp('market-seller@moneva.test', 'Market Seller', 'Seller Workspace');
+  const buyer = await signUp('market-buyer@moneva.test', 'Market Buyer', 'Buyer Workspace');
+
+  const created = await app.inject({
+    method: 'POST',
+    url: '/api/v1/products',
+    headers: { cookie: seller.cookie },
+    payload: {
+      kind: 'template',
+      title: 'Client Onboarding Pack',
+      topic: 'onboard new clients without chasing documents',
+      audience: 'freelance consultants',
+      tone: 'friendly',
+      currency: 'GBP',
+      price: 40,
+    },
+  });
+  assert.equal(created.statusCode, 201);
+  const productId = created.json().product.id;
+
+  const published = await app.inject({
+    method: 'POST',
+    url: `/api/v1/products/${productId}/publish`,
+    headers: { cookie: seller.cookie },
+    payload: { priceMinor: 4000 },
+  });
+  assert.equal(published.statusCode, 201);
+  const listing = published.json().listing;
+  assert.equal(listing.priceMinor, 4000);
+  assert.equal(listing.commissionBps, 1500, 'platform commission is 15%');
+  assert.equal(listing.status, 'active');
+
+  const sellerView = await app.inject({
+    method: 'GET',
+    url: '/api/v1/marketplace',
+    headers: { cookie: seller.cookie },
+  });
+  assert.equal(sellerView.json().listings.length, 0, 'sellers do not browse their own listing');
+
+  const buyerView = await app.inject({
+    method: 'GET',
+    url: '/api/v1/marketplace',
+    headers: { cookie: buyer.cookie },
+  });
+  assert.equal(buyerView.json().listings.length, 1);
+  assert.ok(buyerView.json().listings[0].sellerName.length > 0, 'listings show the seller workspace');
+
+  const ownPurchase = await app.inject({
+    method: 'POST',
+    url: `/api/v1/marketplace/${listing.id}/purchase`,
+    headers: { cookie: seller.cookie },
+  });
+  assert.equal(ownPurchase.statusCode, 400, 'you cannot buy your own listing');
+
+  const purchase = await app.inject({
+    method: 'POST',
+    url: `/api/v1/marketplace/${listing.id}/purchase`,
+    headers: { cookie: buyer.cookie },
+  });
+  assert.equal(purchase.statusCode, 201);
+  const order = purchase.json().order;
+  assert.equal(order.amountMinor, 4000);
+  assert.equal(order.commissionMinor, 600);
+  assert.equal(order.sellerNetMinor, 3400);
+
+  const repeat = await app.inject({
+    method: 'POST',
+    url: `/api/v1/marketplace/${listing.id}/purchase`,
+    headers: { cookie: buyer.cookie },
+  });
+  assert.equal(repeat.statusCode, 409, 'a buyer cannot buy the same product twice');
+
+  const sellerLedger = await app.inject({ method: 'GET', url: '/api/v1/ledger', headers: { cookie: seller.cookie } });
+  const sellerMoney = sellerLedger.json().ledger;
+  assert.equal(sellerMoney.earnedMinor, 4000, 'gross sale is recorded');
+  assert.equal(sellerMoney.spentMinor, 600, 'commission is recorded as a cost');
+  assert.equal(sellerMoney.netMinor, 3400, 'net equals the seller payout');
+  assert.equal(sellerMoney.entries.length, 2);
+
+  const buyerLedger = await app.inject({ method: 'GET', url: '/api/v1/ledger', headers: { cookie: buyer.cookie } });
+  assert.equal(buyerLedger.json().ledger.netMinor, -4000, 'the buyer records the spend');
+});

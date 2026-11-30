@@ -496,7 +496,7 @@ export async function purchaseListing(
       listing.sellerOrgId,
       orderId,
       'sale' satisfies LedgerKind,
-      sellerNetMinor,
+      listing.priceMinor,
       listing.currency,
       `${listing.title} sold`,
       now,
