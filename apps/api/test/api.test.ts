@@ -503,7 +503,8 @@ test('growth endpoints reject anonymous callers and invalid input', async () => 
   assert.equal(bad.statusCode, 422);
   const body = bad.json();
   assert.equal(body.error.code, 'unprocessable');
-  assert.ok(body.error.fields.offer, 'expected a field error for the offer');
+  const paths = (body.error.details as Array<{ path: string; message: string }>).map((item) => item.path);
+  assert.ok(paths.includes('offer'), `expected an offer field error, got ${paths.join(', ') || 'none'}`);
 });
 
 test('free plan quota stops further generations with an upgrade hint', async () => {
