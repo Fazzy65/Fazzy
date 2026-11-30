@@ -50,7 +50,7 @@ const MODULES: ModuleCard[] = [
     icon: '✦',
     copy: 'Offer design, pricing, positioning and a 90-day execution plan.',
     phase: 'Phase 3',
-    status: 'next',
+    status: 'live',
   },
   {
     key: 'opportunities',
@@ -58,7 +58,7 @@ const MODULES: ModuleCard[] = [
     icon: '◎',
     copy: 'Scored opportunities with realistic earnings ranges and first steps.',
     phase: 'Phase 3',
-    status: 'next',
+    status: 'live',
   },
   {
     key: 'content',
@@ -66,7 +66,7 @@ const MODULES: ModuleCard[] = [
     icon: '✎',
     copy: 'Captions, emails, product descriptions and landing copy in your brand voice.',
     phase: 'Phase 3',
-    status: 'next',
+    status: 'live',
   },
   {
     key: 'website',
