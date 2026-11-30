@@ -365,7 +365,7 @@ export type AssistantMessageInput = z.infer<typeof assistantMessageSchema>;
 
 export type AssistantSection = {
   heading: string;
-  body: string;
+  body?: string;
   bullets?: string[];
 };
 

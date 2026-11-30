@@ -170,7 +170,7 @@ export default function Assistant() {
                   {message.sections.map((section) => (
                     <div key={section.heading} className="assistant-section">
                       <h4>{section.heading}</h4>
-                      <p>{section.body}</p>
+                      {section.body ? <p>{section.body}</p> : null}
                       {section.bullets && section.bullets.length > 0 ? (
                         <ul>
                           {section.bullets.map((bullet) => (

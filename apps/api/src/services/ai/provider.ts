@@ -32,7 +32,8 @@ export interface AiProvider {
 export function formatDraft(draft: AssistantDraft): string {
   const lines: string[] = [draft.content, ''];
   for (const section of draft.sections) {
-    lines.push(section.heading.toUpperCase(), section.body);
+    lines.push(section.heading.toUpperCase());
+    if (section.body) lines.push(section.body);
     if (section.bullets?.length) {
       for (const bullet of section.bullets) lines.push(`• ${bullet}`);
     }
