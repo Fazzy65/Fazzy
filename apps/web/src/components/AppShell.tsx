@@ -6,11 +6,14 @@ import { useSession } from '../session';
 import { Button } from './ui';
 
 const NAV_ITEMS = [
-  { to: '/app', label: 'Dashboard', icon: '◧', end: true },
-  { to: '/app/assistant', label: 'Assistant', icon: '✷', end: false },
-  { to: '/app/modules', label: 'Modules', icon: '◈', end: false },
-  { to: '/app/pricing', label: 'Plan', icon: '◆', end: false },
-  { to: '/app/settings', label: 'Settings', icon: '⚙', end: false },
+  { to: '/app', label: 'Dashboard', icon: '◧', end: true, primary: true },
+  { to: '/app/assistant', label: 'Assistant', icon: '✷', end: false, primary: true },
+  { to: '/app/builder', label: 'Builder', icon: '✦', end: false, primary: true },
+  { to: '/app/opportunities', label: 'Opportunities', icon: '◎', end: false, primary: false },
+  { to: '/app/content', label: 'Content', icon: '✎', end: false, primary: true },
+  { to: '/app/modules', label: 'Modules', icon: '◈', end: false, primary: true },
+  { to: '/app/pricing', label: 'Plan', icon: '◆', end: false, primary: false },
+  { to: '/app/settings', label: 'Settings', icon: '⚙', end: false, primary: false },
 ];
 
 export default function AppShell() {
@@ -98,7 +101,7 @@ export default function AppShell() {
       </div>
 
       <nav className="mobile-nav" aria-label="Primary">
-        {NAV_ITEMS.map((item) => (
+        {NAV_ITEMS.filter((item) => item.primary).map((item) => (
           <NavLink key={item.to} to={item.to} end={item.end} className="nav-item">
             <span className="nav-icon" aria-hidden="true">{item.icon}</span>
             <span>{item.label}</span>
