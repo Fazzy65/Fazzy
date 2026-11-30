@@ -13,6 +13,7 @@ import Assistant from './pages/Assistant';
 import Builder from './pages/Builder';
 import Opportunities from './pages/Opportunities';
 import Content from './pages/Content';
+import SiteBuilder from './pages/SiteBuilder';
 import NotFound from './pages/NotFound';
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -60,6 +61,7 @@ export default function App() {
         <Route path="/app/builder" element={<Builder />} />
         <Route path="/app/opportunities" element={<Opportunities />} />
         <Route path="/app/content" element={<Content />} />
+        <Route path="/app/sites" element={<SiteBuilder />} />
         <Route path="/app/settings" element={<Settings />} />
         <Route path="/app/pricing" element={<Pricing />} />
       </Route>
