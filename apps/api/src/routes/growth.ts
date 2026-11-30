@@ -164,14 +164,14 @@ export async function registerGrowthRoutes(app: FastifyInstance, db: Database): 
       featureKey: 'ai_generations',
       quantity: pieces.length,
       refType: 'content_batch',
-      refId: pieces[0]?.id ?? null,
+      refId: pieces[0]?.id,
     });
     await writeAudit(db, {
       orgId: auth.activeOrgId,
       actorId: auth.userId,
       action: 'content.generated',
       entityType: 'content_piece',
-      entityId: pieces[0]?.id ?? null,
+      entityId: pieces[0]?.id,
       meta: { channel: input.channel, count: pieces.length, tone: input.tone },
     });
 
