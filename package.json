@@ -1,0 +1,18 @@
+{
+  "name": "moneva-ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "MONEVA AI — AI-powered business ecosystem (Phase 1 foundation)",
+  "workspaces": ["apps/*", "packages/*"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "npm run build -w @moneva/shared && npm run build -w @moneva/api && npm run build -w @moneva/web",
+    "build:shard": "npm run build -w @moneva/shared",
+    "dev": "npm run dev -w @moneva/api & npm run dev -w @moneva/web",
+    "start": "node apps/api/dist/index.js",
+    "test": "npm run build -w @moneva/shared && tsx --test apps/api/test/*.test.ts",
+    "typecheck": "npm run typecheck -w @moneva/shared && npm run typecheck -w @moneva/api && npm run typecheck -w @moneva/web"
+  },
+  "devDependencies": { "tsx": "^4.20.6", "typescript": "^5.9.3" }
+}
