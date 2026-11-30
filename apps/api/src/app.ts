@@ -17,6 +17,7 @@ import { registerAssistantRoutes } from './routes/assistant.js';
 import { registerGrowthRoutes } from './routes/growth.js';
 import { registerSiteRoutes } from './routes/sites.js';
 import { registerProductRoutes } from './routes/products.js';
+import { registerAutomationRoutes } from './routes/automations.js';
 
 export async function createApp(options: { db: Database; logger?: boolean }): Promise<FastifyInstance> {
   const { db } = options;
@@ -95,6 +96,7 @@ export async function createApp(options: { db: Database; logger?: boolean }): Pr
       await registerGrowthRoutes(api, db);
       await registerSiteRoutes(api, db);
       await registerProductRoutes(api, db);
+      await registerAutomationRoutes(api, db);
     },
     { prefix: '/api/v1' },
   );

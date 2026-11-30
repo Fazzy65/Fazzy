@@ -356,4 +356,23 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS idx_ledger_org ON ledger_entries (org_id, created_at);
     `,
   },
+  {
+    id: '0007_automations',
+    sql: `
+      CREATE TABLE IF NOT EXISTS automations (
+        id TEXT PRIMARY KEY,
+        org_id TEXT NOT NULL REFERENCES orgs (id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        goal TEXT NOT NULL,
+        trigger TEXT NOT NULL,
+        channel TEXT NOT NULL,
+        active INTEGER NOT NULL DEFAULT 1,
+        doc_json TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_automations_org ON automations (org_id, created_at);
+    `,
+  },
 ];
