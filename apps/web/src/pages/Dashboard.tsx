@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { DashboardPayload } from '@moneva/shared';
+import type { DashboardPayload, Entitlement } from '@moneva/shared';
+import { getPlan } from '@moneva/shared';
 import { ApiRequestError, apiRequest } from '../api';
 import { useSession } from '../session';
 import { Alert, Badge, PageHeader, Progress, Spinner, timeAgo } from '../components/ui';
@@ -66,8 +67,8 @@ export default function Dashboard() {
   }
 
   const org = data?.org ?? session.orgs.find((item) => item.id === orgId) ?? null;
-  const plan = data?.plan ?? session.plan;
-  const usage = data?.usage ?? session.entitlements;
+  const plan = data?.plan ?? session.plan ?? getPlan('free')!;
+  const usage: Array<Entitlement & { label?: string }> = data?.usage ?? session.entitlements;
   const completion = data?.profileCompletion ?? session.profile.completion;
   const team = data?.team.members ?? [];
   const activity = data?.activity ?? [];

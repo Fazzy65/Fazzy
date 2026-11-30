@@ -151,7 +151,7 @@ export default function Modules() {
             </p>
           </div>
           <Link to="/app/pricing" className="btn btn-ghost btn-sm">
-            Your plan: {session?.plan.name ?? 'Free'}
+            Your plan: {session?.plan?.name ?? 'Free'}
           </Link>
         </div>
       </section>

@@ -16,7 +16,7 @@ export default function Pricing() {
       .catch(() => setError('Could not load the plan list. Please refresh.'));
   }, []);
 
-  const currentCode = session?.plan.code ?? null;
+  const currentCode = session?.plan?.code ?? null;
   const inApp = Boolean(session);
 
   if (sessionLoading || (!plans && !error)) return <Spinner label="Loading plans" />;
