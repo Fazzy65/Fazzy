@@ -15,6 +15,8 @@ const SHELL = `<!doctype html>
     <meta property="og:description" content="Default description." />
     <meta name="twitter:title" content="MONEVA AI — Build your business with AI" />
     <meta name="twitter:description" content="Default description." />
+    <meta property="og:image" content="/og-image.png" />
+    <meta name="twitter:image" content="/og-image.png" />
   </head>
   <body>
     <div id="root"></div>
@@ -52,6 +54,13 @@ test('home page HTML carries the brand, canonical URL and structured data', () =
   assert.match(html, /<a href="\/signup">Create a free account<\/a>/);
   assert.match(html, /<noscript>/);
   assert.match(html, /index, follow/);
+  // Brand queries need the product name in Q&A form plus FAQ rich-result markup.
+  assert.match(html, /What is Moneva AI\?/);
+  assert.match(html, /"@type":"FAQPage"/);
+  assert.match(html, /"@type":"Question"/);
+  // Share image must be absolute for social scrapers.
+  assert.match(html, /<meta property="og:image" content="https:\/\/moneva\.example\/og-image\.png" \/>/);
+  assert.match(html, /<meta name="twitter:image" content="https:\/\/moneva\.example\/og-image\.png" \/>/);
 });
 
 test('pricing page gets its own title, description and canonical path', () => {

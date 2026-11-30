@@ -17,6 +17,7 @@ export type PublicSeo = {
   heading: string;
   paragraphs: string[];
   highlights?: string[];
+  faq?: { question: string; answer: string }[];
 };
 
 const HOME: PublicSeo = {
@@ -40,6 +41,30 @@ const HOME: PublicSeo = {
     'Accounts & Profiles',
     'Subscriptions',
     'Central AI Assistant',
+  ],
+  // Brand-query content: people search for the product by name, so the exact
+  // name appears in question/answer form and earns FAQPage structured data.
+  faq: [
+    {
+      question: 'What is Moneva AI?',
+      answer:
+        'Moneva AI is an AI-powered business ecosystem for people who want to earn online. It combines an income opportunity finder, AI business builder, website builder, content studio, digital product creator, automation assistant and analytics in one free-to-start workspace.',
+    },
+    {
+      question: 'Is Moneva AI free?',
+      answer:
+        'Yes. Every Moneva AI workspace starts on the free plan: 10 AI generations a month, one website, three digital products and one automation, with no card required. Starter, Pro and Business plans raise those limits when your business needs more.',
+    },
+    {
+      question: 'Who is Moneva AI for?',
+      answer:
+        'Moneva AI is built for beginners starting from zero, freelancers, creators and established businesses. If you have a skill or an idea and want a structured path to customers and income, the workspace guides you from first idea to paying customers.',
+    },
+    {
+      question: 'Does Moneva AI work on iPhone, Android and desktop?',
+      answer:
+        'Moneva AI runs in any modern browser on iPhone, Android, tablets and desktop, and can be installed to your home screen as a progressive web app, so no app store download is required.',
+    },
   ],
 };
 
@@ -168,6 +193,18 @@ function structuredData(base: string, seo: PublicSeo): string {
       ],
       publisher: { '@id': `${origin}/#organization` },
     },
+    ...(seo.faq?.length
+      ? [
+          {
+            '@type': 'FAQPage',
+            mainEntity: seo.faq.map((item) => ({
+              '@type': 'Question',
+              name: item.question,
+              acceptedAnswer: { '@type': 'Answer', text: item.answer },
+            })),
+          },
+        ]
+      : []),
   ];
   const json = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/<\//g, '<\\/');
   return `<script type="application/ld+json">${json}</script>`;
@@ -177,6 +214,16 @@ function prerenderedContent(seo: PublicSeo, base: string): string {
   const highlights = seo.highlights?.length
     ? `<ul>${seo.highlights.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`
     : '';
+  const faq = seo.faq?.length
+    ? '<h2 style="font-size:1.25rem;margin:1.6rem 0 0.5rem">Moneva AI — frequently asked questions</h2>' +
+      seo.faq
+        .map(
+          (item) =>
+            `<h3 style="font-size:1rem;margin:0.9rem 0 0.25rem">${escapeHtml(item.question)}</h3>` +
+            `<p style="margin:0">${escapeHtml(item.answer)}</p>`,
+        )
+        .join('')
+    : '';
   const canonical = base ? `<link rel="canonical" href="${escapeHtml(base + '/')}" />` : '';
   return [
     '<div id="moneva-prerender" style="max-width:52rem;margin:0 auto;padding:2rem 1.25rem;font-family:system-ui,-apple-system,\'Segoe UI\',sans-serif;line-height:1.55;color:#0f172a">',
@@ -185,6 +232,7 @@ function prerenderedContent(seo: PublicSeo, base: string): string {
     `<h1 style="font-size:1.9rem;line-height:1.2;margin:0.5rem 0 1rem">${escapeHtml(seo.heading)}</h1>`,
     ...seo.paragraphs.map((text) => `<p>${escapeHtml(text)}</p>`),
     highlights,
+    faq,
     '<p><a href="/signup">Create a free account</a> · <a href="/pricing">See pricing</a> · <a href="/signin">Sign in</a></p>',
     '</div>',
   ].join('');
@@ -230,6 +278,21 @@ export function injectSeo(html: string, pathname: string, base: string): string 
       /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
       `<meta name="twitter:description" content="${escapeHtml(seo.description)}" />`,
     );
+    if (base) {
+      // Social scrapers require an absolute image URL, so rewrite the shell's
+      // relative default with the canonical origin.
+      const shareImage = escapeHtml(`${base}/og-image.png`);
+      out = replaceTag(
+        out,
+        /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i,
+        `<meta property="og:image" content="${shareImage}" />`,
+      );
+      out = replaceTag(
+        out,
+        /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i,
+        `<meta name="twitter:image" content="${shareImage}" />`,
+      );
+    }
   }
 
   out = replaceTag(

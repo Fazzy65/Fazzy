@@ -66,6 +66,25 @@ const STEPS = [
   { n: '04', title: 'Build and grow', copy: 'Use the modules to launch, sell and track progress in one place.' },
 ];
 
+const FAQ = [
+  {
+    q: 'What is Moneva AI?',
+    a: 'Moneva AI is an AI-powered business ecosystem for people who want to earn online. It combines an income opportunity finder, AI business builder, website builder, content studio, digital product creator, automation assistant and analytics in one free-to-start workspace.',
+  },
+  {
+    q: 'Is Moneva AI free?',
+    a: 'Yes. Every Moneva AI workspace starts on the free plan: 10 AI generations a month, one website, three digital products and one automation, with no card required. Starter, Pro and Business plans raise those limits when your business needs more.',
+  },
+  {
+    q: 'Who is Moneva AI for?',
+    a: 'Beginners starting from zero, freelancers, creators and established businesses. If you have a skill or an idea and want a structured path to customers and income, the workspace guides you from first idea to paying customers.',
+  },
+  {
+    q: 'Does Moneva AI work on iPhone, Android and desktop?',
+    a: 'Moneva AI runs in any modern browser on iPhone, Android, tablets and desktop, and can be installed to your home screen as a progressive web app, so no app store download is required.',
+  },
+];
+
 export default function Landing() {
   const { session } = useSession();
 
@@ -140,6 +159,19 @@ export default function Landing() {
                 <div className="tiny mono muted">{step.n}</div>
                 <h3 style={{ margin: '0.2rem 0 0.3rem' }}>{step.title}</h3>
                 <p className="small" style={{ margin: 0 }}>{step.copy}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section style={{ marginTop: '2.4rem' }} aria-labelledby="faq-heading">
+          <span className="eyebrow">FAQ</span>
+          <h2 id="faq-heading">Moneva AI — frequently asked questions</h2>
+          <div className="grid" style={{ marginTop: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+            {FAQ.map((item) => (
+              <article key={item.q} className="card-flat">
+                <h3 style={{ margin: '0 0 0.35rem' }}>{item.q}</h3>
+                <p className="small" style={{ margin: 0 }}>{item.a}</p>
               </article>
             ))}
           </div>
