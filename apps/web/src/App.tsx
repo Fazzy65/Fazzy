@@ -9,6 +9,7 @@ import Dashboard from './pages/Dashboard';
 import Settings from './pages/Settings';
 import Pricing from './pages/Pricing';
 import Modules from './pages/Modules';
+import Assistant from './pages/Assistant';
 import NotFound from './pages/NotFound';
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -52,6 +53,7 @@ export default function App() {
       >
         <Route path="/app" element={<Dashboard />} />
         <Route path="/app/modules" element={<Modules />} />
+        <Route path="/app/assistant" element={<Assistant />} />
         <Route path="/app/settings" element={<Settings />} />
         <Route path="/app/pricing" element={<Pricing />} />
       </Route>

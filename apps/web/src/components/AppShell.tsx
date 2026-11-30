@@ -7,6 +7,7 @@ import { Button } from './ui';
 
 const NAV_ITEMS = [
   { to: '/app', label: 'Dashboard', icon: '◧', end: true },
+  { to: '/app/assistant', label: 'Assistant', icon: '✷', end: false },
   { to: '/app/modules', label: 'Modules', icon: '◈', end: false },
   { to: '/app/pricing', label: 'Plan', icon: '◆', end: false },
   { to: '/app/settings', label: 'Settings', icon: '⚙', end: false },

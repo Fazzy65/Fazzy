@@ -282,3 +282,114 @@ test('unknown API routes return a structured 404', async () => {
   assert.equal(response.statusCode, 404);
   assert.equal(response.json().error.code, 'not_found');
 });
+
+test('assistant requires an authenticated workspace', async () => {
+  const response = await app.inject({ method: 'GET', url: '/api/v1/assistant' });
+  assert.equal(response.statusCode, 401);
+  assert.equal(response.json().error.code, 'unauthorized');
+});
+
+test('assistant bootstrap returns suggestions, provider and quota', async () => {
+  const { cookie } = await signUp('assistant-bootstrap@example.com');
+  const response = await app.inject({ method: 'GET', url: '/api/v1/assistant', headers: { cookie } });
+
+  assert.equal(response.statusCode, 200);
+  const body = response.json();
+  assert.equal(body.thread, null);
+  assert.deepEqual(body.messages, []);
+  assert.ok(Array.isArray(body.suggestions) && body.suggestions.length >= 3);
+  assert.equal(body.provider.external, false);
+  assert.equal(body.provider.id, 'local-deterministic');
+  assert.equal(body.quota.featureKey, 'ai_generations');
+  assert.equal(body.quota.limit, 10);
+  assert.equal(body.quota.used, 0);
+  assert.equal(body.quota.remaining, 10);
+});
+
+test('assistant routes an income request and meters one generation', async () => {
+  const { cookie } = await signUp('assistant-income@example.com');
+  const response = await app.inject({
+    method: 'POST',
+    url: '/api/v1/assistant/messages',
+    headers: { cookie },
+    payload: { content: 'I need a side income from freelance design work' },
+  });
+
+  assert.equal(response.statusCode, 200);
+  const body = response.json();
+  assert.equal(body.reply.role, 'assistant');
+  assert.equal(body.reply.intent, 'income');
+  assert.ok(body.reply.sections.length >= 3);
+  assert.ok(body.reply.content.length > 100);
+  assert.ok(body.reply.actions.length >= 1);
+  assert.equal(body.userMessage.role, 'user');
+  assert.equal(body.quota.used, 1);
+  assert.equal(body.quota.remaining, 9);
+
+  const reloaded = await app.inject({ method: 'GET', url: '/api/v1/assistant', headers: { cookie } });
+  const bootstrap = reloaded.json();
+  assert.equal(bootstrap.messages.length, 2);
+  assert.equal(bootstrap.messages[0].role, 'user');
+  assert.equal(bootstrap.messages[1].role, 'assistant');
+  assert.equal(bootstrap.messages[1].intent, 'income');
+  assert.equal(bootstrap.thread.id, body.thread.id);
+});
+
+test('assistant rejects an empty message', async () => {
+  const { cookie } = await signUp('assistant-invalid@example.com');
+  const response = await app.inject({
+    method: 'POST',
+    url: '/api/v1/assistant/messages',
+    headers: { cookie },
+    payload: { content: ' ' },
+  });
+
+  assert.equal(response.statusCode, 400);
+  assert.equal(response.json().error.code, 'validation_error');
+});
+
+test('free plan blocks the eleventh assistant generation', async () => {
+  const { cookie } = await signUp('assistant-quota@example.com');
+
+  for (let index = 0; index < 10; index += 1) {
+    const ok = await app.inject({
+      method: 'POST',
+      url: '/api/v1/assistant/messages',
+      headers: { cookie },
+      payload: { content: `Growth plan step ${index + 1} for my small business` },
+    });
+    assert.equal(ok.statusCode, 200);
+  }
+
+  const blocked = await app.inject({
+    method: 'POST',
+    url: '/api/v1/assistant/messages',
+    headers: { cookie },
+    payload: { content: 'One more generation please' },
+  });
+
+  assert.equal(blocked.statusCode, 402);
+  const body = blocked.json();
+  assert.equal(body.error.code, 'quota_exceeded');
+  assert.equal(body.error.details.limit, 10);
+  assert.equal(body.error.details.remaining, 0);
+});
+
+test('assistant reset starts a fresh conversation without using quota', async () => {
+  const { cookie } = await signUp('assistant-reset@example.com');
+  await app.inject({
+    method: 'POST',
+    url: '/api/v1/assistant/messages',
+    headers: { cookie },
+    payload: { content: 'I want to build a business selling templates' },
+  });
+
+  const reset = await app.inject({ method: 'POST', url: '/api/v1/assistant/reset', headers: { cookie }, payload: {} });
+  assert.equal(reset.statusCode, 200);
+  assert.ok(reset.json().thread.id);
+
+  const reloaded = await app.inject({ method: 'GET', url: '/api/v1/assistant', headers: { cookie } });
+  const body = reloaded.json();
+  assert.equal(body.messages.length, 0);
+  assert.equal(body.quota.used, 1);
+});
