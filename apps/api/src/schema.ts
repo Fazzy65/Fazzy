@@ -212,4 +212,57 @@ export const MIGRATIONS: Migration[] = [
         ON assistant_messages (thread_id, created_at);
     `,
   },
+  {
+    id: '0004_growth_modules',
+    sql: `
+      CREATE TABLE IF NOT EXISTS business_plans (
+        id TEXT PRIMARY KEY,
+        org_id TEXT NOT NULL REFERENCES orgs (id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        offer TEXT NOT NULL,
+        audience TEXT NOT NULL,
+        currency TEXT NOT NULL,
+        hours_per_week INTEGER NOT NULL,
+        budget INTEGER NOT NULL,
+        experience TEXT NOT NULL,
+        doc_json TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_business_plans_org
+        ON business_plans (org_id, created_at);
+
+      CREATE TABLE IF NOT EXISTS opportunity_runs (
+        id TEXT PRIMARY KEY,
+        org_id TEXT NOT NULL REFERENCES orgs (id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        input_json TEXT NOT NULL,
+        matches_json TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_opportunity_runs_org
+        ON opportunity_runs (org_id, created_at);
+
+      CREATE TABLE IF NOT EXISTS content_pieces (
+        id TEXT PRIMARY KEY,
+        org_id TEXT NOT NULL REFERENCES orgs (id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        channel TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        tone TEXT NOT NULL,
+        goal TEXT NOT NULL,
+        title TEXT NOT NULL,
+        hook TEXT NOT NULL,
+        body TEXT NOT NULL,
+        hashtags_json TEXT NOT NULL,
+        cta TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_content_pieces_org
+        ON content_pieces (org_id, created_at);
+    `,
+  },
 ];

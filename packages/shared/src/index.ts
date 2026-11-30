@@ -422,3 +422,114 @@ export type AssistantReplyPayload = {
   reply: AssistantMessage;
   quota: AssistantQuota;
 };
+
+/* ───────────────── Phase 3: business builder, opportunities, content ───────── */
+
+export const EXPERIENCE_LEVELS = ['beginner', 'intermediate', 'experienced'] as const;
+export type ExperienceLevel = (typeof EXPERIENCE_LEVELS)[number];
+
+export const builderInputSchema = z.object({
+  name: z.string().trim().min(2, 'Give your business a name.').max(80),
+  offer: z.string().trim().min(10, 'Describe what you will sell in a sentence.').max(600),
+  audience: z.string().trim().min(5, 'Describe who you help.').max(300),
+  skills: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
+  hoursPerWeek: z.coerce.number().int().min(1).max(80).default(10),
+  budget: z.coerce.number().int().min(0).max(100000).default(0),
+  currency: z.string().trim().min(3).max(3).default('GBP'),
+  experience: z.enum(EXPERIENCE_LEVELS).default('beginner'),
+});
+export type BuilderInput = z.infer<typeof builderInputSchema>;
+
+export type OfferTier = { name: string; price: string; promise: string };
+export type PlanWindow = { window: string; focus: string; actions: string[] };
+
+export type BusinessPlanDoc = {
+  positioning: string;
+  offerLadder: OfferTier[];
+  pricing: { entry: string; anchor: string; premium: string; rationale: string };
+  validationSteps: string[];
+  ninetyDayPlan: PlanWindow[];
+  risks: Array<{ risk: string; mitigation: string }>;
+  metrics: Array<{ name: string; target: string }>;
+};
+
+export type BusinessPlan = {
+  id: string;
+  name: string;
+  offer: string;
+  audience: string;
+  currency: string;
+  hoursPerWeek: number;
+  budget: number;
+  experience: string;
+  doc: BusinessPlanDoc;
+  createdAt: string;
+};
+
+export const opportunityInputSchema = z.object({
+  skills: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
+  hoursPerWeek: z.coerce.number().int().min(1).max(80).default(10),
+  budget: z.coerce.number().int().min(0).max(100000).default(0),
+  goal: z.enum(['side_income', 'full_time', 'scale']).default('side_income'),
+  currency: z.string().trim().min(3).max(3).default('GBP'),
+});
+export type OpportunityInput = z.infer<typeof opportunityInputSchema>;
+
+export type OpportunityMatch = {
+  id: string;
+  title: string;
+  summary: string;
+  score: number;
+  timeToFirstSale: string;
+  earningsLow: number;
+  earningsHigh: number;
+  currency: string;
+  startupCost: number;
+  effort: string;
+  competition: string;
+  skillsUsed: string[];
+  steps: string[];
+  risks: string[];
+};
+
+export type OpportunityRun = {
+  id: string;
+  input: OpportunityInput;
+  matches: OpportunityMatch[];
+  createdAt: string;
+};
+
+export const CONTENT_CHANNELS = ['instagram', 'linkedin', 'x', 'tiktok', 'email', 'blog', 'youtube'] as const;
+export type ContentChannel = (typeof CONTENT_CHANNELS)[number];
+
+export const CONTENT_CHANNEL_LABELS: Record<ContentChannel, string> = {
+  instagram: 'Instagram',
+  linkedin: 'LinkedIn',
+  x: 'X',
+  tiktok: 'TikTok',
+  email: 'Email',
+  blog: 'Blog',
+  youtube: 'YouTube',
+};
+
+export const contentInputSchema = z.object({
+  channel: z.enum(CONTENT_CHANNELS),
+  topic: z.string().trim().min(3, 'What should the content be about?').max(160),
+  audience: z.string().trim().min(3, 'Who is it for?').max(160),
+  tone: z.enum(['friendly', 'professional', 'bold', 'playful']).default('friendly'),
+  goal: z.enum(['awareness', 'leads', 'sales', 'authority']).default('leads'),
+  count: z.coerce.number().int().min(1).max(5).default(3),
+});
+export type ContentInput = z.infer<typeof contentInputSchema>;
+
+export type ContentPiece = {
+  id: string;
+  channel: ContentChannel;
+  topic: string;
+  title: string;
+  hook: string;
+  body: string;
+  hashtags: string[];
+  cta: string;
+  createdAt: string;
+};
