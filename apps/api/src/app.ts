@@ -19,6 +19,7 @@ import { registerSiteRoutes } from './routes/sites.js';
 import { registerProductRoutes } from './routes/products.js';
 import { registerAutomationRoutes } from './routes/automations.js';
 import { registerBillingRoutes } from './routes/billing.js';
+import { baseUrlFromRequest, injectSeo, robotsTxt, sitemapXml } from './seo.js';
 
 export async function createApp(options: { db: Database; logger?: boolean }): Promise<FastifyInstance> {
   const { db } = options;
@@ -33,6 +34,27 @@ export async function createApp(options: { db: Database; logger?: boolean }): Pr
 
   app.addHook('onSend', async (_request, reply) => {
     securityHeaders(reply);
+  });
+
+  /**
+   * The client is a single-page app; rewrite HTML documents with route-aware SEO
+   * tags, structured data and crawlable marketing copy so search engines can
+   * index the public pages without executing JavaScript.
+   */
+  app.addHook('onSend', async (request, reply, payload) => {
+    if (request.method !== 'GET') return payload;
+    const contentType = String(reply.getHeader('content-type') ?? '');
+    if (!contentType.includes('text/html')) return payload;
+    const pathname = (request.url.split('?')[0] || '/').split('#')[0] || '/';
+    if (pathname.startsWith('/api/')) return payload;
+    const html =
+      typeof payload === 'string' ? payload : Buffer.isBuffer(payload) ? payload.toString('utf8') : null;
+    if (html === null) return payload;
+    const rewritten = injectSeo(html, pathname, baseUrlFromRequest(request));
+    reply.removeHeader('content-length');
+    reply.removeHeader('etag');
+    reply.header('cache-control', 'no-cache');
+    return rewritten;
   });
 
   app.addHook('onRequest', async (request) => {
@@ -85,6 +107,18 @@ export async function createApp(options: { db: Database; logger?: boolean }): Pr
     authMode: config.authMode,
     uptimeSeconds: Math.round(process.uptime()),
   }));
+
+  app.get('/robots.txt', async (request, reply) => {
+    reply.type('text/plain; charset=utf-8');
+    reply.header('cache-control', 'public, max-age=3600');
+    return robotsTxt(baseUrlFromRequest(request));
+  });
+
+  app.get('/sitemap.xml', async (request, reply) => {
+    reply.type('application/xml; charset=utf-8');
+    reply.header('cache-control', 'public, max-age=3600');
+    return sitemapXml(baseUrlFromRequest(request));
+  });
 
   await app.register(
     async (api) => {

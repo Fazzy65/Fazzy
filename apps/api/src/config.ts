@@ -66,6 +66,8 @@ export const config = {
   supabaseUrl,
   supabaseAnonKey,
   aiProviderConfigured: Boolean(optional('AI_API_KEY')),
+  publicBaseUrl: optional('PUBLIC_BASE_URL'),
+  googleSiteVerification: optional('GOOGLE_SITE_VERIFICATION'),
   webDist: resolve(repoRoot, 'apps/web/dist'),
   repoRoot,
   appName: 'MONEVA AI',
