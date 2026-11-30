@@ -180,4 +180,36 @@ export const MIGRATIONS: Migration[] = [
       ALTER TABLE profiles ADD COLUMN country TEXT;
     `,
   },
+  {
+    id: '0003_assistant',
+    sql: `
+      CREATE TABLE IF NOT EXISTS assistant_threads (
+        id TEXT PRIMARY KEY,
+        org_id TEXT NOT NULL REFERENCES orgs (id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        title TEXT NOT NULL DEFAULT 'New conversation',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_assistant_threads_owner
+        ON assistant_threads (org_id, user_id, updated_at);
+
+      CREATE TABLE IF NOT EXISTS assistant_messages (
+        id TEXT PRIMARY KEY,
+        thread_id TEXT NOT NULL REFERENCES assistant_threads (id) ON DELETE CASCADE,
+        org_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+        content TEXT NOT NULL,
+        intent TEXT,
+        payload_json TEXT,
+        provider TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_assistant_messages_thread
+        ON assistant_messages (thread_id, created_at);
+    `,
+  },
 ];

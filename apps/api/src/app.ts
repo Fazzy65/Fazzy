@@ -13,6 +13,7 @@ import { registerAccountRoutes } from './routes/account.js';
 import { registerOrgRoutes } from './routes/orgs.js';
 import { registerDashboardRoutes } from './routes/dashboard.js';
 import { registerMetaRoutes } from './routes/meta.js';
+import { registerAssistantRoutes } from './routes/assistant.js';
 
 export async function createApp(options: { db: Database; logger?: boolean }): Promise<FastifyInstance> {
   const { db } = options;
@@ -87,6 +88,7 @@ export async function createApp(options: { db: Database; logger?: boolean }): Pr
       await registerAccountRoutes(api, db);
       await registerOrgRoutes(api, db);
       await registerDashboardRoutes(api, db);
+      await registerAssistantRoutes(api, db);
     },
     { prefix: '/api/v1' },
   );

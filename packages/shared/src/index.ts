@@ -324,3 +324,101 @@ export type MetaPayload = {
 export type ApiErrorPayload = {
   error: { code: string; message: string; details?: unknown };
 };
+
+/* ────────────────────────────── Central assistant ─────────────────────────── */
+
+export const ASSISTANT_INTENTS = [
+  'business',
+  'income',
+  'content',
+  'website',
+  'product',
+  'automation',
+  'marketplace',
+  'pricing',
+  'growth',
+  'general',
+] as const;
+export type AssistantIntent = (typeof ASSISTANT_INTENTS)[number];
+
+export const ASSISTANT_INTENT_LABELS: Record<AssistantIntent, string> = {
+  business: 'Business Builder',
+  income: 'Income Opportunity Finder',
+  content: 'Content Studio',
+  website: 'Website & App Builder',
+  product: 'Digital Product Creator',
+  automation: 'Automation Assistant',
+  marketplace: 'Marketplace',
+  pricing: 'Monetisation',
+  growth: 'Business Analytics',
+  general: 'General guidance',
+};
+
+export const assistantMessageSchema = z.object({
+  content: z
+    .string()
+    .trim()
+    .min(2, 'Tell the assistant what you want to build')
+    .max(1200, 'Keep your message under 1200 characters'),
+});
+export type AssistantMessageInput = z.infer<typeof assistantMessageSchema>;
+
+export type AssistantSection = {
+  heading: string;
+  body: string;
+  bullets?: string[];
+};
+
+export type AssistantAction = {
+  label: string;
+  prompt: string;
+  intent: AssistantIntent;
+};
+
+export type AssistantMessage = {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  intent: AssistantIntent | null;
+  sections: AssistantSection[];
+  actions: AssistantAction[];
+  provider: string;
+  createdAt: string;
+};
+
+export type AssistantThread = {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AssistantQuota = {
+  featureKey: 'ai_generations';
+  limit: number;
+  used: number;
+  remaining: number;
+  periodEnd: string;
+};
+
+export type AssistantProviderInfo = {
+  id: string;
+  label: string;
+  external: boolean;
+};
+
+export type AssistantBootstrap = {
+  thread: AssistantThread | null;
+  messages: AssistantMessage[];
+  suggestions: string[];
+  quota: AssistantQuota;
+  provider: AssistantProviderInfo;
+  planName: string;
+};
+
+export type AssistantReplyPayload = {
+  thread: AssistantThread;
+  userMessage: AssistantMessage;
+  reply: AssistantMessage;
+  quota: AssistantQuota;
+};
