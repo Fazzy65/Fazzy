@@ -299,7 +299,7 @@ test('assistant bootstrap returns suggestions, provider and quota', async () => 
   assert.deepEqual(body.messages, []);
   assert.ok(Array.isArray(body.suggestions) && body.suggestions.length >= 3);
   assert.equal(body.provider.external, false);
-  assert.equal(body.provider.id, 'local-deterministic');
+  assert.equal(body.provider.id, 'local-engine');
   assert.equal(body.quota.featureKey, 'ai_generations');
   assert.equal(body.quota.limit, 10);
   assert.equal(body.quota.used, 0);
@@ -344,7 +344,7 @@ test('assistant rejects an empty message', async () => {
     payload: { content: ' ' },
   });
 
-  assert.equal(response.statusCode, 400);
+  assert.equal(response.statusCode, 422);
   assert.equal(response.json().error.code, 'validation_error');
 });
 
