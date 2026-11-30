@@ -849,3 +849,87 @@ test('analytics summarises activity, money and plan usage for the workspace', as
   assert.ok(analytics.timeline.length >= 2, 'the audit trail is summarised');
   assert.ok(analytics.timeline[0].label.length > 0, 'events have a readable label');
 });
+
+test('plan upgrades are requested, operator-approved and apply the new quotas', async () => {
+  const owner = await signUp('billing-owner@moneva.test', 'Billing Owner', 'Billing Workspace');
+
+  const initial = await app.inject({
+    method: 'GET',
+    url: '/api/v1/billing',
+    headers: { cookie: owner.cookie },
+  });
+  assert.equal(initial.statusCode, 200);
+  assert.equal(initial.json().billing.plan.code, 'free');
+  assert.equal(initial.json().billing.requests.length, 0);
+  assert.ok(initial.json().billing.plans.length >= 4, 'the plan catalogue is returned');
+
+  const payload = { planCode: 'pro', cycle: 'month' };
+  const requested = await app.inject({
+    method: 'POST',
+    url: '/api/v1/billing/requests',
+    headers: { cookie: owner.cookie },
+    payload,
+  });
+  assert.equal(requested.statusCode, 201);
+  const request = requested.json().request;
+  assert.equal(request.status, 'pending');
+  assert.equal(request.fromPlan, 'free');
+  assert.equal(request.amountMinor, 2900, 'the list price is recorded on the request');
+
+  const duplicate = await app.inject({
+    method: 'POST',
+    url: '/api/v1/billing/requests',
+    headers: { cookie: owner.cookie },
+    payload,
+  });
+  assert.equal(duplicate.statusCode, 409, 'a second identical request is rejected');
+
+  const selfApprove = await app.inject({
+    method: 'POST',
+    url: `/api/v1/billing/requests/${request.id}/approve`,
+    headers: { cookie: owner.cookie },
+  });
+  assert.equal(selfApprove.statusCode, 403, 'an owner cannot approve their own upgrade');
+
+  const unchanged = await app.inject({
+    method: 'GET',
+    url: '/api/v1/billing',
+    headers: { cookie: owner.cookie },
+  });
+  assert.equal(unchanged.json().billing.plan.code, 'free', 'requesting an upgrade does not grant it');
+
+  const operator = await signUp('ops@moneva.test', 'Platform Ops', 'Ops Workspace');
+  process.env.OPERATOR_EMAILS = 'ops@moneva.test';
+  try {
+    const approved = await app.inject({
+      method: 'POST',
+      url: `/api/v1/billing/requests/${request.id}/approve`,
+      headers: { cookie: operator.cookie },
+    });
+    assert.equal(approved.statusCode, 200);
+    assert.equal(approved.json().planCode, 'pro');
+  } finally {
+    delete process.env.OPERATOR_EMAILS;
+  }
+
+  const upgraded = await app.inject({
+    method: 'GET',
+    url: '/api/v1/billing',
+    headers: { cookie: owner.cookie },
+  });
+  const billing = upgraded.json().billing;
+  assert.equal(billing.plan.code, 'pro');
+  assert.equal(billing.subscription.provider, 'manual');
+  assert.equal(billing.subscription.status, 'active');
+  assert.equal(billing.requests[0].status, 'approved');
+
+  const analytics = await app.inject({
+    method: 'GET',
+    url: '/api/v1/analytics',
+    headers: { cookie: owner.cookie },
+  });
+  const usage = analytics.json().analytics.usage as Array<{ featureKey: string; limit: number }>;
+  const generations = usage.find((row) => row.featureKey === 'ai_generations');
+  assert.ok(generations, 'usage is reported per feature');
+  assert.equal(generations.limit, 1000, 'the new plan quota applies immediately');
+});

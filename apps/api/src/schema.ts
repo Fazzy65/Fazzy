@@ -375,4 +375,28 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS idx_automations_org ON automations (org_id, created_at);
     `,
   },
+  {
+    id: '0008_billing',
+    sql: `
+      CREATE TABLE IF NOT EXISTS plan_change_requests (
+        id TEXT PRIMARY KEY,
+        org_id TEXT NOT NULL REFERENCES orgs (id) ON DELETE CASCADE,
+        requested_by TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        from_plan TEXT NOT NULL,
+        to_plan TEXT NOT NULL,
+        cycle TEXT NOT NULL CHECK (cycle IN ('month', 'year')),
+        status TEXT NOT NULL DEFAULT 'pending'
+          CHECK (status IN ('pending', 'approved', 'declined', 'canceled')),
+        amount_minor INTEGER NOT NULL DEFAULT 0,
+        currency TEXT NOT NULL DEFAULT 'GBP',
+        note TEXT,
+        decided_by TEXT REFERENCES users (id) ON DELETE SET NULL,
+        decided_at TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_plan_changes_org
+        ON plan_change_requests (org_id, created_at);
+    `,
+  },
 ];
