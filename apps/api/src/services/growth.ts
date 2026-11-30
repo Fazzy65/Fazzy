@@ -46,12 +46,13 @@ export function buildBusinessPlan(input: BuilderInput): BusinessPlanDoc {
   const name = input.name.trim();
   const price = (amount: number) => money(input.currency, roundPrice(amount));
 
-  const multiplier = input.experience === 'experienced' ? 3 : input.experience === 'intermediate' ? 2 : 1;
+  const senior = input.experience === 'advanced' || input.experience === 'expert';
+  const multiplier = senior ? 3 : input.experience === 'intermediate' ? 2 : 1;
   const entry = 80 * multiplier;
   const core = entry * 4;
   const premium = core * 3;
   const speed =
-    input.experience === 'experienced'
+    senior
       ? '7–10 days'
       : input.experience === 'intermediate'
         ? '2–3 weeks'
