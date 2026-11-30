@@ -345,7 +345,7 @@ test('assistant rejects an empty message', async () => {
   });
 
   assert.equal(response.statusCode, 422);
-  assert.equal(response.json().error.code, 'validation_error');
+  assert.equal(response.json().error.code, 'unprocessable');
 });
 
 test('free plan blocks the eleventh assistant generation', async () => {
