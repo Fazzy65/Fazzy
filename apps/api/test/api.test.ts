@@ -393,3 +393,145 @@ test('assistant reset starts a fresh conversation without using quota', async ()
   assert.equal(body.messages.length, 0);
   assert.equal(body.quota.used, 1);
 });
+
+test('business builder returns a priced ladder and a 90-day plan', async () => {
+  const { cookie } = await signUp('builder@moneva.test', 'Builder Tester', 'Builder Workspace');
+  const response = await app.inject({
+    method: 'POST',
+    url: '/api/v1/builder/plans',
+    payload: {
+      name: 'Reed Studio',
+      offer: 'Brand identity packs for independent coffee shops',
+      audience: 'independent coffee shops',
+      hoursPerWeek: 12,
+      budget: 200,
+      currency: 'GBP',
+      experience: 'beginner',
+    },
+    headers: { cookie },
+  });
+  assert.equal(response.statusCode, 201);
+  const { plan } = response.json();
+  assert.equal(plan.name, 'Reed Studio');
+  assert.equal(plan.input.currency, 'GBP');
+  assert.ok(plan.doc.offerLadder.length >= 3, 'expected a three-tier offer ladder');
+  assert.ok(plan.doc.pricing.entry.length > 0);
+  assert.ok(plan.doc.pricing.anchor.length > 0);
+  assert.equal(plan.doc.ninetyDayPlan.length, 3);
+  assert.ok(plan.doc.validationSteps.length >= 3);
+  assert.ok(plan.doc.metrics.length >= 2);
+
+  const list = await app.inject({ method: 'GET', url: '/api/v1/builder/plans', headers: { cookie } });
+  assert.equal(list.statusCode, 200);
+  assert.equal(list.json().plans.length, 1);
+});
+
+test('opportunity finder ranks matches by fit', async () => {
+  const { cookie } = await signUp('opps@moneva.test', 'Opps Tester', 'Opps Workspace');
+  const response = await app.inject({
+    method: 'POST',
+    url: '/api/v1/opportunities',
+    payload: {
+      skills: ['design', 'marketing'],
+      hoursPerWeek: 15,
+      budget: 100,
+      goal: 'side_income',
+      currency: 'GBP',
+    },
+    headers: { cookie },
+  });
+  assert.equal(response.statusCode, 201);
+  const { run } = response.json();
+  assert.ok(run.matches.length >= 3);
+  const scores = run.matches.map((match: { score: number }) => match.score);
+  assert.deepEqual(scores, [...scores].sort((a, b) => b - a));
+  const top = run.matches[0];
+  assert.ok(top.earningsHigh > top.earningsLow);
+  assert.ok(top.steps.length >= 3);
+  assert.ok(top.risks.length >= 1);
+});
+
+test('content studio generates the requested number of pieces per channel', async () => {
+  const { cookie } = await signUp('content@moneva.test', 'Content Tester', 'Content Workspace');
+  const response = await app.inject({
+    method: 'POST',
+    url: '/api/v1/content',
+    payload: {
+      channel: 'linkedin',
+      topic: 'pricing a first freelance project',
+      audience: 'new freelancers',
+      tone: 'professional',
+      goal: 'leads',
+      count: 2,
+    },
+    headers: { cookie },
+  });
+  assert.equal(response.statusCode, 201);
+  const { pieces } = response.json();
+  assert.equal(pieces.length, 2);
+  for (const piece of pieces) {
+    assert.equal(piece.channel, 'linkedin');
+    assert.ok(piece.hook.length > 5);
+    assert.ok(piece.body.length > 80);
+  }
+
+  const list = await app.inject({ method: 'GET', url: '/api/v1/content', headers: { cookie } });
+  assert.equal(list.statusCode, 200);
+  assert.equal(list.json().pieces.length, 2);
+});
+
+test('growth endpoints reject anonymous callers and invalid input', async () => {
+  const anonymous = await app.inject({ method: 'GET', url: '/api/v1/builder/plans' });
+  assert.equal(anonymous.statusCode, 401);
+  assert.equal(anonymous.json().error.code, 'unauthorized');
+
+  const { cookie } = await signUp('growth-invalid@moneva.test', 'Invalid Tester', 'Invalid Workspace');
+  const bad = await app.inject({
+    method: 'POST',
+    url: '/api/v1/builder/plans',
+    payload: {
+      name: '',
+      offer: 'x',
+      audience: '',
+      hoursPerWeek: 0,
+      budget: -5,
+      currency: 'GBP',
+      experience: 'beginner',
+    },
+    headers: { cookie },
+  });
+  assert.equal(bad.statusCode, 422);
+  const body = bad.json();
+  assert.equal(body.error.code, 'unprocessable');
+  assert.ok(body.error.fields.offer, 'expected a field error for the offer');
+});
+
+test('free plan quota stops further generations with an upgrade hint', async () => {
+  const { cookie } = await signUp('quota@moneva.test', 'Quota Tester', 'Quota Workspace');
+  let status = 0;
+  let body: { error?: { code?: string } } = {};
+
+  for (let attempt = 0; attempt < 14; attempt += 1) {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/builder/plans',
+      payload: {
+        name: `Plan ${attempt}`,
+        offer: 'A paid audit of a small business website',
+        audience: 'local service businesses',
+        hoursPerWeek: 8,
+        budget: 0,
+        currency: 'GBP',
+        experience: 'beginner',
+      },
+      headers: { cookie },
+    });
+    status = response.statusCode;
+    body = response.json();
+    if (status === 402) break;
+    assert.equal(status, 201, `unexpected status ${status} on attempt ${attempt}`);
+  }
+
+  assert.equal(status, 402);
+  assert.equal(body.error?.code, 'quota_exceeded');
+});
