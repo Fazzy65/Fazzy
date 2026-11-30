@@ -99,12 +99,13 @@ export function baseUrlFromRequest(request: FastifyRequest): string {
   if (configured) return configured;
   const host = request.headers.host ?? '';
   if (!host) return '';
-  // Behind a TLS-terminating proxy the forwarded scheme is authoritative; the
-  // request protocol alone reads as http, which would emit http:// canonicals.
+  // Behind a TLS-terminating proxy the forwarded scheme can read as http even
+  // though visitors and crawlers reach the site over https. Canonicals and
+  // sitemap entries must always use the public https origin.
   const forwarded = request.headers['x-forwarded-proto'];
   const raw = typeof forwarded === 'string' && forwarded.trim() ? (forwarded.split(',')[0] ?? '').trim() : '';
   const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
-  const protocol = isLocal ? raw || 'http' : raw === 'http' ? 'http' : 'https';
+  const protocol = isLocal ? (raw === 'https' ? 'https' : 'http') : 'https';
   return `${protocol}://${host}`;
 }
 
