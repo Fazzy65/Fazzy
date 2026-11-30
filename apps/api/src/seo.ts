@@ -99,7 +99,12 @@ export function baseUrlFromRequest(request: FastifyRequest): string {
   if (configured) return configured;
   const host = request.headers.host ?? '';
   if (!host) return '';
-  const protocol = request.protocol || 'https';
+  // Behind a TLS-terminating proxy the forwarded scheme is authoritative; the
+  // request protocol alone reads as http, which would emit http:// canonicals.
+  const forwarded = request.headers['x-forwarded-proto'];
+  const raw = typeof forwarded === 'string' && forwarded.trim() ? forwarded.split(',')[0].trim() : '';
+  const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
+  const protocol = isLocal ? raw || 'http' : raw === 'http' ? 'http' : 'https';
   return `${protocol}://${host}`;
 }
 

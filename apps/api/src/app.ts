@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
@@ -34,27 +34,6 @@ export async function createApp(options: { db: Database; logger?: boolean }): Pr
 
   app.addHook('onSend', async (_request, reply) => {
     securityHeaders(reply);
-  });
-
-  /**
-   * The client is a single-page app; rewrite HTML documents with route-aware SEO
-   * tags, structured data and crawlable marketing copy so search engines can
-   * index the public pages without executing JavaScript.
-   */
-  app.addHook('onSend', async (request, reply, payload) => {
-    if (request.method !== 'GET') return payload;
-    const contentType = String(reply.getHeader('content-type') ?? '');
-    if (!contentType.includes('text/html')) return payload;
-    const pathname = (request.url.split('?')[0] || '/').split('#')[0] || '/';
-    if (pathname.startsWith('/api/')) return payload;
-    const html =
-      typeof payload === 'string' ? payload : Buffer.isBuffer(payload) ? payload.toString('utf8') : null;
-    if (html === null) return payload;
-    const rewritten = injectSeo(html, pathname, baseUrlFromRequest(request));
-    reply.removeHeader('content-length');
-    reply.removeHeader('etag');
-    reply.header('cache-control', 'no-cache');
-    return rewritten;
   });
 
   app.addHook('onRequest', async (request) => {
@@ -138,13 +117,29 @@ export async function createApp(options: { db: Database; logger?: boolean }): Pr
   );
 
   if (hasWebBuild() && existsSync(join(config.webDist, 'index.html'))) {
-    await app.register(fastifyStatic, { root: config.webDist, wildcard: false, index: ['index.html'] });
+    // The HTML shell is read once and served as a string: streaming it from disk
+    // bypasses the SEO rewrite, which would leave crawlers an empty app shell.
+    const indexPath = join(config.webDist, 'index.html');
+    const indexHtml = existsSync(indexPath) ? readFileSync(indexPath, 'utf8') : '';
+    await app.register(fastifyStatic, { root: config.webDist, wildcard: false, index: false });
+    if (indexHtml) {
+      app.get('/', async (request, reply) => {
+        reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache');
+        return injectSeo(indexHtml, '/', baseUrlFromRequest(request));
+      });
+    }
     app.setNotFoundHandler((request, reply) => {
       if (request.url.startsWith('/api/')) {
         reply.code(404).send({ error: { code: 'not_found', message: 'Endpoint not found.' } });
         return;
       }
-      reply.type('text/html').sendFile('index.html');
+      if (!indexHtml) {
+        reply.type('text/html').sendFile('index.html');
+        return;
+      }
+      const pathname = (request.url.split('?')[0] || '/').split('#')[0] || '/';
+      reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache');
+      return reply.send(injectSeo(indexHtml, pathname, baseUrlFromRequest(request)));
     });
   } else {
     app.setNotFoundHandler((request, reply) => {
