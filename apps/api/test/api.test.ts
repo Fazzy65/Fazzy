@@ -8,6 +8,7 @@ let app: FastifyInstance;
 let db: Database;
 
 const PASSWORD = 'MonevaTest123!';
+let signUpCount = 1;
 
 function cookieFrom(response: { headers: Record<string, unknown> }): string {
   const raw = response.headers['set-cookie'];
@@ -17,10 +18,14 @@ function cookieFrom(response: { headers: Record<string, unknown> }): string {
 }
 
 async function signUp(email: string, name = 'Test Founder', workspaceName = 'Moneva Studio') {
+  // The auth limiter is per IP; distinct IPs keep the suite focused on behaviour, not throttling.
+  const ip = `10.${(signUpCount >> 16) & 255}.${(signUpCount >> 8) & 255}.${signUpCount & 255}`;
+  signUpCount += 1;
   const response = await app.inject({
     method: 'POST',
     url: '/api/v1/auth/signup',
     payload: { name, email, password: PASSWORD, workspaceName },
+    headers: { 'x-forwarded-for': ip },
   });
   return { response, cookie: cookieFrom(response) };
 }
