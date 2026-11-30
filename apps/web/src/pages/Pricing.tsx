@@ -90,7 +90,7 @@ export default function Pricing() {
         connected yet — a MONEVA operator approves a request before any plan changes, and nothing is charged today.
       </Alert>
 
-      {notice ? <Alert tone="success">{notice}</Alert> : null}
+      {notice ? <Alert tone="ok">{notice}</Alert> : null}
       {error ? <Alert tone="error">{error}</Alert> : null}
 
       {billing?.subscription ? (
