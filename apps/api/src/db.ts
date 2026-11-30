@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { MIGRATIONS } from './schema.js';
 import { config } from './config.js';
@@ -29,6 +29,7 @@ interface SqliteDatabase {
  */
 export interface Database {
   readonly kind: 'sqlite' | 'postgres';
+  readonly driver: string;
   all<T = Row>(sql: string, params?: readonly SqlValue[]): Promise<T[]>;
   get<T = Row>(sql: string, params?: readonly SqlValue[]): Promise<T | null>;
   run(sql: string, params?: readonly SqlValue[]): Promise<{ changes: number }>;
@@ -42,6 +43,7 @@ function normalise(params: readonly SqlValue[] = []): SqlValue[] {
 
 class SqliteAdapter implements Database {
   readonly kind = 'sqlite' as const;
+  readonly driver = 'node:sqlite';
   constructor(private readonly db: SqliteDatabase) {}
 
   async all<T = Row>(sql: string, params: readonly SqlValue[] = []): Promise<T[]> {
@@ -66,20 +68,145 @@ class SqliteAdapter implements Database {
   }
 }
 
+/* ───────────── Portable fallback: sql.js (WASM) for Node < 22.5 ─────────────
+ * `node:sqlite` only exists from Node 22.5 onwards. Development sandboxes and CI
+ * images can lag behind, so the same SQL runs through sql.js when the builtin is
+ * unavailable. Production always uses node:sqlite; no call site changes.
+ */
+
+interface SqlJsStatement {
+  bind(params: SqlValue[]): boolean;
+  step(): boolean;
+  getAsObject(): Row;
+  free(): void;
+}
+
+interface SqlJsDatabase {
+  run(sql: string, params?: SqlValue[]): void;
+  exec(sql: string): unknown;
+  prepare(sql: string): SqlJsStatement;
+  export(): Uint8Array;
+  close(): void;
+  getRowsModified(): number;
+}
+
+interface SqlJsStatic {
+  Database: new (data?: Uint8Array | null) => SqlJsDatabase;
+}
+
+type SqlJsInit = (cfg: { locateFile: (file: string) => string }) => Promise<SqlJsStatic>;
+
+class SqlJsAdapter implements Database {
+  readonly kind = 'sqlite' as const;
+  readonly driver = 'sql.js';
+  private timer: NodeJS.Timeout | null = null;
+
+  constructor(
+    private readonly db: SqlJsDatabase,
+    private readonly file: string,
+  ) {}
+
+  private persist(): void {
+    if (this.file === ':memory:') return;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      try {
+        writeFileSync(this.file, Buffer.from(this.db.export()));
+      } catch {
+        /* best-effort snapshot; the next write retries */
+      }
+    }, 20);
+  }
+
+  async all<T = Row>(sql: string, params: readonly SqlValue[] = []): Promise<T[]> {
+    const stmt = this.db.prepare(sql);
+    try {
+      stmt.bind(normalise(params));
+      const rows: T[] = [];
+      while (stmt.step()) rows.push(stmt.getAsObject() as T);
+      return rows;
+    } finally {
+      stmt.free();
+    }
+  }
+
+  async get<T = Row>(sql: string, params: readonly SqlValue[] = []): Promise<T | null> {
+    const rows = await this.all<T>(sql, params);
+    return rows[0] ?? null;
+  }
+
+  async run(sql: string, params: readonly SqlValue[] = []): Promise<{ changes: number }> {
+    this.db.run(sql, normalise(params));
+    const changes = Number(this.db.getRowsModified() ?? 0);
+    this.persist();
+    return { changes };
+  }
+
+  async exec(sql: string): Promise<void> {
+    this.db.exec(sql);
+    this.persist();
+  }
+
+  async close(): Promise<void> {
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    if (this.file !== ':memory:') {
+      try {
+        writeFileSync(this.file, Buffer.from(this.db.export()));
+      } catch {
+        /* ignore */
+      }
+    }
+    this.db.close();
+  }
+}
+
+async function openSqlJs(file: string): Promise<Database> {
+  const initSqlJs = require('sql.js') as SqlJsInit;
+  const wasmPath = require.resolve('sql.js/dist/sql-wasm.wasm');
+  const SQL = await initSqlJs({ locateFile: () => wasmPath });
+  const existing = file !== ':memory:' && existsSync(file) ? new Uint8Array(readFileSync(file)) : null;
+  const raw = new SQL.Database(existing);
+  try {
+    raw.exec('PRAGMA foreign_keys = ON;');
+  } catch {
+    /* older builds may not expose pragmas through exec */
+  }
+  const db = new SqlJsAdapter(raw, file);
+  await migrate(db);
+  return db;
+}
+
 export async function openDatabase(file: string = config.databaseFile): Promise<Database> {
   const isMemory = file === ':memory:';
   if (!isMemory) {
     mkdirSync(dirname(file), { recursive: true });
   }
 
-  const { DatabaseSync } = require('node:sqlite') as {
-    DatabaseSync: new (path: string) => SqliteDatabase;
-  };
+  let DatabaseSync: (new (path: string) => SqliteDatabase) | null = null;
+  try {
+    ({ DatabaseSync } = require('node:sqlite') as { DatabaseSync: new (path: string) => SqliteDatabase });
+  } catch {
+    DatabaseSync = null;
+  }
+
+  if (!DatabaseSync) {
+    return openSqlJs(file);
+  }
 
   const raw = new DatabaseSync(file);
-  raw.exec('PRAGMA journal_mode = WAL;');
   raw.exec('PRAGMA foreign_keys = ON;');
-  raw.exec('PRAGMA busy_timeout = 5000;');
+  if (!isMemory) {
+    try {
+      raw.exec('PRAGMA journal_mode = WAL;');
+      raw.exec('PRAGMA busy_timeout = 5000;');
+    } catch {
+      /* pragmas are advisory */
+    }
+  }
 
   const db = new SqliteAdapter(raw);
   await migrate(db);
