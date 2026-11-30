@@ -54,7 +54,7 @@ function clean(raw: string): string {
 
 function capitalise(value: string): string {
   const text = clean(value);
-  return text ? text[0].toUpperCase() + text.slice(1) : text;
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
 /** Escapes text before it is embedded in the exported HTML document. */
