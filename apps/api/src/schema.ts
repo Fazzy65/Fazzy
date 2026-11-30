@@ -1,0 +1,177 @@
+/**
+ * Schema migrations for the local SQLite runtime (development, tests and the
+ * zero-cost AppJet Free deployment).
+ *
+ * The authoritative production schema for Supabase Postgres lives in
+ * `supabase/migrations/`. Table and column names are kept identical so the
+ * repository layer can move between the two without changing call sites.
+ */
+
+export type Migration = { id: string; sql: string };
+
+export const MIGRATIONS: Migration[] = [
+  {
+    id: '0001_foundation',
+    sql: `
+      CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        email TEXT NOT NULL UNIQUE,
+        password_hash TEXT,
+        auth_provider TEXT NOT NULL DEFAULT 'local',
+        provider_user_id TEXT,
+        name TEXT NOT NULL,
+        avatar_url TEXT,
+        country TEXT,
+        locale TEXT NOT NULL DEFAULT 'en',
+        timezone TEXT,
+        platform_role TEXT NOT NULL DEFAULT 'user'
+          CHECK (platform_role IN ('user', 'moderator', 'admin')),
+        status TEXT NOT NULL DEFAULT 'active'
+          CHECK (status IN ('active', 'suspended', 'deleted')),
+        email_verified_at TEXT,
+        last_login_at TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      );
+
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_users_provider
+        ON users (auth_provider, provider_user_id)
+        WHERE provider_user_id IS NOT NULL;
+
+      CREATE TABLE IF NOT EXISTS sessions (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        token_hash TEXT NOT NULL UNIQUE,
+        active_org_id TEXT,
+        user_agent TEXT,
+        ip_hash TEXT,
+        expires_at TEXT NOT NULL,
+        revoked_at TEXT,
+        last_seen_at TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions (user_id, expires_at);
+
+      CREATE TABLE IF NOT EXISTS profiles (
+        user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+        headline TEXT,
+        bio TEXT,
+        experience_level TEXT,
+        goals_json TEXT NOT NULL DEFAULT '[]',
+        skills_json TEXT NOT NULL DEFAULT '[]',
+        interests_json TEXT NOT NULL DEFAULT '[]',
+        onboarding_step INTEGER NOT NULL DEFAULT 0,
+        onboarding_completed_at TEXT,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS orgs (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        slug TEXT NOT NULL UNIQUE,
+        owner_id TEXT NOT NULL REFERENCES users (id),
+        plan_code TEXT NOT NULL DEFAULT 'free',
+        country TEXT,
+        currency TEXT NOT NULL DEFAULT 'GBP',
+        status TEXT NOT NULL DEFAULT 'active'
+          CHECK (status IN ('active', 'suspended', 'archived')),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS org_members (
+        id TEXT PRIMARY KEY,
+        org_id TEXT NOT NULL REFERENCES orgs (id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        role TEXT NOT NULL CHECK (role IN ('owner', 'admin', 'editor', 'viewer')),
+        status TEXT NOT NULL DEFAULT 'active'
+          CHECK (status IN ('invited', 'active', 'removed')),
+        invited_by TEXT,
+        created_at TEXT NOT NULL,
+        UNIQUE (org_id, user_id)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_org_members_user ON org_members (user_id, status);
+
+      CREATE TABLE IF NOT EXISTS plans (
+        code TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        price_month_minor INTEGER NOT NULL DEFAULT 0,
+        price_year_minor INTEGER NOT NULL DEFAULT 0,
+        currency TEXT NOT NULL DEFAULT 'GBP',
+        tagline TEXT,
+        features_json TEXT NOT NULL DEFAULT '[]',
+        quotas_json TEXT NOT NULL DEFAULT '{}',
+        is_public INTEGER NOT NULL DEFAULT 1,
+        sort_order INTEGER NOT NULL DEFAULT 0
+      );
+
+      CREATE TABLE IF NOT EXISTS subscriptions (
+        id TEXT PRIMARY KEY,
+        org_id TEXT NOT NULL REFERENCES orgs (id) ON DELETE CASCADE,
+        plan_code TEXT NOT NULL REFERENCES plans (code),
+        status TEXT NOT NULL DEFAULT 'active'
+          CHECK (status IN ('trialing', 'active', 'past_due', 'canceled')),
+        provider TEXT NOT NULL DEFAULT 'internal',
+        provider_ref TEXT,
+        period_start TEXT,
+        period_end TEXT,
+        cancel_at TEXT,
+        seats INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_subscriptions_org ON subscriptions (org_id, status);
+
+      CREATE TABLE IF NOT EXISTS entitlements (
+        id TEXT PRIMARY KEY,
+        org_id TEXT NOT NULL REFERENCES orgs (id) ON DELETE CASCADE,
+        feature_key TEXT NOT NULL,
+        limit_value INTEGER NOT NULL,
+        used_value INTEGER NOT NULL DEFAULT 0,
+        period_start TEXT NOT NULL,
+        period_end TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE (org_id, feature_key, period_start)
+      );
+
+      CREATE TABLE IF NOT EXISTS usage_events (
+        id TEXT PRIMARY KEY,
+        org_id TEXT NOT NULL,
+        user_id TEXT,
+        feature_key TEXT NOT NULL,
+        quantity INTEGER NOT NULL DEFAULT 1,
+        model TEXT,
+        tokens_in INTEGER,
+        tokens_out INTEGER,
+        ref_type TEXT,
+        ref_id TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_usage_org ON usage_events (org_id, created_at);
+
+      CREATE TABLE IF NOT EXISTS audit_logs (
+        id TEXT PRIMARY KEY,
+        org_id TEXT,
+        actor_id TEXT,
+        action TEXT NOT NULL,
+        entity_type TEXT,
+        entity_id TEXT,
+        meta_json TEXT,
+        ip_hash TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_audit_org ON audit_logs (org_id, created_at);
+
+      CREATE TABLE IF NOT EXISTS schema_migrations (
+        id TEXT PRIMARY KEY,
+        applied_at TEXT NOT NULL
+      );
+    `,
+  },
+];
