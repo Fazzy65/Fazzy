@@ -174,4 +174,10 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    id: '0002_profiles_country',
+    sql: `
+      ALTER TABLE profiles ADD COLUMN country TEXT;
+    `,
+  },
 ];
