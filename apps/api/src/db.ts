@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { MIGRATIONS } from './schema.js';
+import { PLANS } from '@moneva/shared';
 import { config } from './config.js';
 
 const require = createRequire(import.meta.url);
@@ -228,6 +229,42 @@ export async function migrate(db: Database): Promise<void> {
       migration.id,
       new Date().toISOString(),
     ]);
+  }
+
+  await seedPlans(db);
+}
+
+/**
+ * The plan catalogue lives in @moneva/shared. Persisting it keeps foreign keys
+ * (subscriptions.plan_code, orgs.plan_code) valid and lets SQL read plans.
+ */
+async function seedPlans(db: Database): Promise<void> {
+  for (const [index, plan] of PLANS.entries()) {
+    await db.run(
+      `INSERT INTO plans (code, name, price_month_minor, price_year_minor, currency, tagline, features_json, quotas_json, is_public, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+       ON CONFLICT (code) DO UPDATE SET
+         name = excluded.name,
+         price_month_minor = excluded.price_month_minor,
+         price_year_minor = excluded.price_year_minor,
+         currency = excluded.currency,
+         tagline = excluded.tagline,
+         features_json = excluded.features_json,
+         quotas_json = excluded.quotas_json,
+         is_public = excluded.is_public,
+         sort_order = excluded.sort_order`,
+      [
+        plan.code,
+        plan.name,
+        plan.priceMonthMinor,
+        plan.priceYearMinor,
+        plan.currency,
+        plan.tagline,
+        JSON.stringify(plan.features),
+        JSON.stringify(plan.quotas),
+        index,
+      ],
+    );
   }
 }
 
