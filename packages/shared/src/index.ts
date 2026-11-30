@@ -425,8 +425,7 @@ export type AssistantReplyPayload = {
 
 /* ───────────────── Phase 3: business builder, opportunities, content ───────── */
 
-export const EXPERIENCE_LEVELS = ['beginner', 'intermediate', 'experienced'] as const;
-export type ExperienceLevel = (typeof EXPERIENCE_LEVELS)[number];
+export const EXPERIENCE_LEVELS = experienceLevels;
 
 export const builderInputSchema = z.object({
   name: z.string().trim().min(2, 'Give your business a name.').max(80),
