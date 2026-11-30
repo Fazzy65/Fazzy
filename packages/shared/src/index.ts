@@ -612,3 +612,127 @@ export type Site = {
 };
 
 export type SiteWithHtml = Site & { html: string };
+
+/* ───────────────────── Phase 5: digital products & marketplace ────────────── */
+
+export const PRODUCT_KINDS = ['ebook', 'template', 'course', 'checklist', 'prompt_pack'] as const;
+export type ProductKind = (typeof PRODUCT_KINDS)[number];
+
+export const PRODUCT_KIND_LABELS: Record<ProductKind, string> = {
+  ebook: 'eBook or guide',
+  template: 'Template pack',
+  course: 'Mini course',
+  checklist: 'Checklist or swipe file',
+  prompt_pack: 'Prompt pack',
+};
+
+export const PRODUCT_TONES = ['practical', 'friendly', 'authoritative', 'playful'] as const;
+export type ProductTone = (typeof PRODUCT_TONES)[number];
+
+export const PRODUCT_TONE_LABELS: Record<ProductTone, string> = {
+  practical: 'Practical',
+  friendly: 'Friendly',
+  authoritative: 'Authoritative',
+  playful: 'Playful',
+};
+
+export const productInputSchema = z.object({
+  kind: z.enum(PRODUCT_KINDS).default('ebook'),
+  title: z.string().trim().min(3, 'Give the product a working title.').max(120),
+  topic: z.string().trim().min(5, 'Describe what the product helps people do.').max(300),
+  audience: z.string().trim().min(3, 'Who is the product for?').max(160),
+  tone: z.enum(PRODUCT_TONES).default('practical'),
+  currency: z.string().trim().length(3).default('GBP'),
+  price: z.coerce.number().min(0).max(1_000_000).default(0),
+});
+export type ProductInput = z.infer<typeof productInputSchema>;
+
+export type ProductSection = { heading: string; body: string; bullets: string[] };
+
+export type ProductDoc = {
+  kind: ProductKind;
+  promise: string;
+  summary: string;
+  sections: ProductSection[];
+  deliverables: string[];
+  launchSteps: string[];
+  pricing: { suggested: number; currency: string; note: string };
+};
+
+export type Product = {
+  id: string;
+  kind: ProductKind;
+  title: string;
+  topic: string;
+  audience: string;
+  tone: ProductTone;
+  price: number;
+  currency: string;
+  doc: ProductDoc;
+  createdAt: string;
+};
+
+export const LISTING_STATUSES = ['active', 'paused'] as const;
+export type ListingStatus = (typeof LISTING_STATUSES)[number];
+
+export type Listing = {
+  id: string;
+  productId: string;
+  sellerOrgId: string;
+  sellerName: string;
+  title: string;
+  summary: string;
+  kind: ProductKind;
+  priceMinor: number;
+  currency: string;
+  commissionBps: number;
+  status: ListingStatus;
+  createdAt: string;
+};
+
+export type ProductWithListing = Product & { listing: Listing | null };
+
+export const publishInputSchema = z.object({
+  priceMinor: z.coerce.number().int().min(0).max(100_000_00).optional(),
+  status: z.enum(LISTING_STATUSES).default('active'),
+});
+export type PublishInput = z.infer<typeof publishInputSchema>;
+
+export type OrderStatus = 'paid' | 'refunded';
+
+export type Order = {
+  id: string;
+  listingId: string;
+  buyerOrgId: string;
+  sellerOrgId: string;
+  amountMinor: number;
+  commissionMinor: number;
+  sellerNetMinor: number;
+  currency: string;
+  status: OrderStatus;
+  createdAt: string;
+};
+
+export const LEDGER_KINDS = ['sale', 'commission', 'purchase'] as const;
+export type LedgerKind = (typeof LEDGER_KINDS)[number];
+
+export type LedgerEntry = {
+  id: string;
+  kind: LedgerKind;
+  orderId: string | null;
+  amountMinor: number;
+  currency: string;
+  description: string;
+  createdAt: string;
+};
+
+export type LedgerSummary = {
+  currency: string;
+  netMinor: number;
+  earnedMinor: number;
+  spentMinor: number;
+  entries: LedgerEntry[];
+};
+
+/** Marketplace commission kept by the platform, in basis points (15%). */
+export const COMMISSION_BPS = 1500;

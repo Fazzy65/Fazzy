@@ -288,4 +288,72 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS idx_sites_org ON sites (org_id, created_at);
     `,
   },
+  {
+    id: '0006_products_marketplace',
+    sql: `
+      CREATE TABLE IF NOT EXISTS products (
+        id TEXT PRIMARY KEY,
+        org_id TEXT NOT NULL REFERENCES orgs (id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,
+        title TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        audience TEXT NOT NULL,
+        tone TEXT NOT NULL,
+        currency TEXT NOT NULL,
+        price INTEGER NOT NULL DEFAULT 0,
+        doc_json TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_products_org ON products (org_id, created_at);
+
+      CREATE TABLE IF NOT EXISTS marketplace_listings (
+        id TEXT PRIMARY KEY,
+        product_id TEXT NOT NULL UNIQUE REFERENCES products (id) ON DELETE CASCADE,
+        seller_org_id TEXT NOT NULL REFERENCES orgs (id) ON DELETE CASCADE,
+        price_minor INTEGER NOT NULL DEFAULT 0,
+        currency TEXT NOT NULL,
+        commission_bps INTEGER NOT NULL DEFAULT 1500,
+        status TEXT NOT NULL DEFAULT 'active'
+          CHECK (status IN ('active', 'paused')),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_listings_status
+        ON marketplace_listings (status, created_at);
+
+      CREATE TABLE IF NOT EXISTS orders (
+        id TEXT PRIMARY KEY,
+        listing_id TEXT NOT NULL REFERENCES marketplace_listings (id) ON DELETE CASCADE,
+        buyer_org_id TEXT NOT NULL REFERENCES orgs (id) ON DELETE CASCADE,
+        seller_org_id TEXT NOT NULL REFERENCES orgs (id) ON DELETE CASCADE,
+        amount_minor INTEGER NOT NULL,
+        commission_minor INTEGER NOT NULL,
+        seller_net_minor INTEGER NOT NULL,
+        currency TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'paid'
+          CHECK (status IN ('paid', 'refunded')),
+        created_at TEXT NOT NULL,
+        UNIQUE (listing_id, buyer_org_id)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_orders_buyer ON orders (buyer_org_id, created_at);
+      CREATE INDEX IF NOT EXISTS idx_orders_seller ON orders (seller_org_id, created_at);
+
+      CREATE TABLE IF NOT EXISTS ledger_entries (
+        id TEXT PRIMARY KEY,
+        org_id TEXT NOT NULL REFERENCES orgs (id) ON DELETE CASCADE,
+        order_id TEXT REFERENCES orders (id) ON DELETE SET NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('sale', 'commission', 'purchase')),
+        amount_minor INTEGER NOT NULL,
+        currency TEXT NOT NULL,
+        description TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_ledger_org ON ledger_entries (org_id, created_at);
+    `,
+  },
 ];
