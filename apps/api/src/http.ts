@@ -96,7 +96,10 @@ export function guardUnsafeRequest(request: FastifyRequest): void {
   }
 
   const contentType = String(request.headers['content-type'] ?? '');
-  if (request.headers['content-length'] !== '0' && !contentType.includes('application/json')) {
+  const contentLength = request.headers['content-length'];
+  // A body-less DELETE/GET carries neither header; only enforce JSON when a body is present.
+  const hasBody = contentType !== '' || (contentLength !== undefined && contentLength !== '0');
+  if (hasBody && !contentType.includes('application/json')) {
     throw ApiError.badRequest('Requests must be sent as application/json.');
   }
 }
