@@ -413,7 +413,8 @@ test('business builder returns a priced ladder and a 90-day plan', async () => {
   assert.equal(response.statusCode, 201);
   const { plan } = response.json();
   assert.equal(plan.name, 'Reed Studio');
-  assert.equal(plan.input.currency, 'GBP');
+  assert.equal(plan.currency, 'GBP');
+  assert.equal(plan.hoursPerWeek, 12);
   assert.ok(plan.doc.offerLadder.length >= 3, 'expected a three-tier offer ladder');
   assert.ok(plan.doc.pricing.entry.length > 0);
   assert.ok(plan.doc.pricing.anchor.length > 0);
