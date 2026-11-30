@@ -52,7 +52,9 @@ export async function createApp(options: { db: Database; logger?: boolean }): Pr
         },
       });
     }
-    const status = typeof error.statusCode === 'number' && error.statusCode >= 400 ? error.statusCode : 500;
+    const fallback = error as { statusCode?: number; message?: string };
+    const status =
+      typeof fallback.statusCode === 'number' && fallback.statusCode >= 400 ? fallback.statusCode : 500;
     if (status >= 500) {
       request.log.error({ err: error }, 'unhandled error');
     }
@@ -60,7 +62,10 @@ export async function createApp(options: { db: Database; logger?: boolean }): Pr
     return reply.send({
       error: {
         code: status >= 500 ? 'internal_error' : 'request_error',
-        message: status >= 500 ? 'Something went wrong on our side. Please try again.' : error.message,
+        message:
+          status >= 500
+            ? 'Something went wrong on our side. Please try again.'
+            : fallback.message || 'That request could not be completed.',
       },
     });
   });

@@ -17,7 +17,7 @@
     "dev": "npm run dev -w @moneva/api & npm run dev -w @moneva/web",
     "start": "node apps/api/dist/index.js",
     "test": "npm run build -w @moneva/shared && tsx --test apps/api/test/*.test.ts",
-    "typecheck": "npm run typecheck -w @moneva/shared && npm run typecheck -w @moneva/api && npm run typecheck -w @moneva/web"
+    "typecheck": "npm run build -w @moneva/shared && npm run typecheck -w @moneva/api && npm run typecheck -w @moneva/web"
   },
   "devDependencies": {
     "tsx": "^4.20.6",
