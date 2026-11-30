@@ -12,6 +12,8 @@ const NAV_ITEMS = [
   { to: '/app/opportunities', label: 'Opportunities', icon: '◎', end: false, primary: false },
   { to: '/app/content', label: 'Content', icon: '✎', end: false, primary: true },
   { to: '/app/sites', label: 'Websites', icon: '⬡', end: false, primary: true },
+  { to: '/app/products', label: 'Products', icon: '⬢', end: false, primary: true },
+  { to: '/app/marketplace', label: 'Marketplace', icon: '⇄', end: false, primary: true },
   { to: '/app/modules', label: 'Modules', icon: '◈', end: false, primary: true },
   { to: '/app/pricing', label: 'Plan', icon: '◆', end: false, primary: false },
   { to: '/app/settings', label: 'Settings', icon: '⚙', end: false, primary: false },
