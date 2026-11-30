@@ -55,8 +55,9 @@ export default function SiteBuilder() {
         const data = await apiRequest<{ sites: Site[] }>('/sites');
         if (cancelled) return;
         setHistory(data.sites);
-        if (data.sites.length > 0) {
-          const first = await apiRequest<{ site: SiteWithHtml }>(`/sites/${data.sites[0].id}`);
+        const newest = data.sites[0];
+        if (newest) {
+          const first = await apiRequest<{ site: SiteWithHtml }>(`/sites/${newest.id}`);
           if (!cancelled) setSite(first.site);
         }
       } catch {
@@ -121,8 +122,8 @@ export default function SiteBuilder() {
         subtitle="Describe the business once and get a complete, mobile-ready site you can preview and download."
       />
 
-      {error ? <Alert tone="danger">{error}</Alert> : null}
-      {notice ? <Alert tone="success">{notice}</Alert> : null}
+      {error ? <Alert tone="error">{error}</Alert> : null}
+      {notice ? <Alert tone="ok">{notice}</Alert> : null}
 
       <div className="grid grid-2">
         <form className="card stack" onSubmit={submit}>
