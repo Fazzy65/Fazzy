@@ -22,7 +22,7 @@ const ACTION_LABELS: Record<string, string> = {
 
 type CountRow = { n: number };
 
-async function count(db: Database, sql: string, params: unknown[]): Promise<number> {
+async function count(db: Database, sql: string, params: (string | number)[] = []): Promise<number> {
   const row = await db.get<CountRow>(sql, params);
   return Number(row?.n ?? 0);
 }
