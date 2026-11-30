@@ -185,6 +185,14 @@ textarea {
   line-height: 1;
 }
 
+/* Keep six bottom-bar labels on one line on narrow phones. */
+.nav-item > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @media (min-width: 900px) {
   .sidenav {
     display: flex;

@@ -537,3 +537,62 @@ test('free plan quota stops further generations with an upgrade hint', async () 
   assert.equal(status, 402);
   assert.equal(body.error?.code, 'quota_exceeded');
 });
+
+test('website builder generates pages and exports escaped, downloadable HTML', async () => {
+  const { cookie } = await signUp('sites@moneva.test', 'Site Tester', 'Site Workspace');
+  const response = await app.inject({
+    method: 'POST',
+    url: '/api/v1/sites',
+    payload: {
+      name: 'Reed <script>alert(1)</script> Studio',
+      kind: 'landing',
+      offer: 'Brand identity packs for independent coffee shops',
+      audience: 'independent coffee shops',
+      tone: 'bold',
+      currency: 'GBP',
+      price: 450,
+      contactEmail: 'hello@reed.studio',
+    },
+    headers: { cookie },
+  });
+  assert.equal(response.statusCode, 201);
+  const { site } = response.json();
+  assert.ok(site.doc.pages.length >= 1, 'expected at least one page');
+  assert.ok(site.html.toLowerCase().includes('<!doctype html'));
+  assert.ok(site.html.includes('450'), 'expected the starting price in the export');
+  assert.ok(site.html.includes('hello@reed.studio'));
+  assert.ok(!site.html.includes('<script>alert(1)</script>'), 'user text must be escaped');
+  assert.ok(site.html.includes('&lt;script&gt;'), 'expected escaped markup in the export');
+
+  const exported = await app.inject({
+    method: 'GET',
+    url: `/api/v1/sites/${site.id}/export`,
+    headers: { cookie },
+  });
+  assert.equal(exported.statusCode, 200);
+  assert.match(String(exported.headers['content-type']), /text\/html/);
+  assert.match(String(exported.headers['content-disposition']), /attachment; filename=".*\.html"/);
+  assert.ok(exported.body.includes('Brand identity packs'));
+
+  const list = await app.inject({ method: 'GET', url: '/api/v1/sites', headers: { cookie } });
+  assert.equal(list.statusCode, 200);
+  assert.equal(list.json().sites.length, 1);
+
+  const other = await signUp('sites-other@moneva.test', 'Other Tester', 'Other Workspace');
+  const crossOrg = await app.inject({
+    method: 'GET',
+    url: `/api/v1/sites/${site.id}`,
+    headers: { cookie: other.cookie },
+  });
+  assert.equal(crossOrg.statusCode, 404, 'sites stay scoped to their workspace');
+
+  const removed = await app.inject({
+    method: 'DELETE',
+    url: `/api/v1/sites/${site.id}`,
+    headers: { cookie },
+  });
+  assert.equal(removed.statusCode, 204);
+
+  const gone = await app.inject({ method: 'GET', url: '/api/v1/sites', headers: { cookie } });
+  assert.equal(gone.json().sites.length, 0);
+});
