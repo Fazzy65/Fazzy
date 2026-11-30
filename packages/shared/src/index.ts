@@ -532,3 +532,83 @@ export type ContentPiece = {
   cta: string;
   createdAt: string;
 };
+
+/* ─────────────────────────── Website & app builder ────────────────────────── */
+
+export const SITE_KINDS = ['landing', 'business', 'store', 'portfolio', 'app'] as const;
+export type SiteKind = (typeof SITE_KINDS)[number];
+
+export const SITE_KIND_LABELS: Record<SiteKind, string> = {
+  landing: 'Landing page',
+  business: 'Business website',
+  store: 'Online store',
+  portfolio: 'Portfolio',
+  app: 'Web app shell',
+};
+
+export const SITE_TONES = ['warm', 'professional', 'bold', 'minimal'] as const;
+export type SiteTone = (typeof SITE_TONES)[number];
+
+export const siteInputSchema = z.object({
+  name: z.string().trim().min(2, 'Give the site a name.').max(80),
+  kind: z.enum(SITE_KINDS).default('landing'),
+  offer: z.string().trim().min(3, 'What does the site promote?').max(300),
+  audience: z.string().trim().min(3, 'Who is the site for?').max(160),
+  tone: z.enum(SITE_TONES).default('warm'),
+  currency: z.string().trim().length(3).default('GBP'),
+  price: z.coerce.number().min(0).max(1_000_000).default(0),
+  contactEmail: z
+    .union([z.literal(''), z.string().trim().email('Enter a valid email address.').max(160)])
+    .optional(),
+});
+export type SiteInput = z.infer<typeof siteInputSchema>;
+
+export type SiteSectionKind = 'hero' | 'features' | 'offer' | 'proof' | 'faq' | 'contact';
+
+export type SiteSection = {
+  id: string;
+  kind: SiteSectionKind;
+  heading: string;
+  body: string;
+  bullets: string[];
+  cta: string | null;
+};
+
+export type SitePage = {
+  slug: string;
+  title: string;
+  description: string;
+  sections: SiteSection[];
+};
+
+export type SiteTheme = {
+  primary: string;
+  accent: string;
+  surface: string;
+  text: string;
+  font: string;
+};
+
+export type SiteDoc = {
+  kind: SiteKind;
+  theme: SiteTheme;
+  meta: { title: string; description: string };
+  nav: { label: string; href: string }[];
+  pages: SitePage[];
+};
+
+export type Site = {
+  id: string;
+  name: string;
+  kind: SiteKind;
+  offer: string;
+  audience: string;
+  tone: SiteTone;
+  currency: string;
+  price: number;
+  doc: SiteDoc;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type SiteWithHtml = Site & { html: string };

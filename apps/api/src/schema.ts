@@ -265,4 +265,27 @@ export const MIGRATIONS: Migration[] = [
         ON content_pieces (org_id, created_at);
     `,
   },
+  {
+    id: '0005_sites',
+    sql: `
+      CREATE TABLE IF NOT EXISTS sites (
+        id TEXT PRIMARY KEY,
+        org_id TEXT NOT NULL REFERENCES orgs (id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        offer TEXT NOT NULL,
+        audience TEXT NOT NULL,
+        tone TEXT NOT NULL,
+        currency TEXT NOT NULL,
+        price INTEGER NOT NULL DEFAULT 0,
+        doc_json TEXT NOT NULL,
+        html TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_sites_org ON sites (org_id, created_at);
+    `,
+  },
 ];
