@@ -737,6 +737,52 @@ export type LedgerSummary = {
 /** Marketplace commission kept by the platform, in basis points (15%). */
 export const COMMISSION_BPS = 1500;
 
+/* ─────────────────────── Subscriptions and monetisation ──────────────────── */
+
+export const BILLING_CYCLES = ['month', 'year'] as const;
+export type BillingCycle = (typeof BILLING_CYCLES)[number];
+
+export const PLAN_CHANGE_STATUSES = ['pending', 'approved', 'declined', 'canceled'] as const;
+export type PlanChangeStatus = (typeof PLAN_CHANGE_STATUSES)[number];
+
+/** Plans that require a paid subscription; the free tier never needs a request. */
+export const PAID_PLAN_CODES = ['starter', 'pro', 'business'] as const;
+
+export const planChangeRequestSchema = z.object({
+  planCode: z.enum(['starter', 'pro', 'business']),
+  cycle: z.enum(['month', 'year']).default('month'),
+  note: z.string().trim().max(500, 'Keep the note under 500 characters').optional(),
+});
+
+export type PlanChangeRequest = {
+  id: string;
+  orgId: string;
+  fromPlan: string;
+  planCode: string;
+  cycle: BillingCycle;
+  status: PlanChangeStatus;
+  amountMinor: number;
+  currency: string;
+  note: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+};
+
+export type SubscriptionSummary = {
+  planCode: string;
+  status: string;
+  provider: string;
+  periodStart: string | null;
+  periodEnd: string | null;
+};
+
+export type BillingState = {
+  plan: Plan;
+  subscription: SubscriptionSummary | null;
+  requests: PlanChangeRequest[];
+  plans: Plan[];
+};
+
 /* ─────────────────────────── AI Automation Assistant ─────────────────────── */
 
 export const AUTOMATION_TRIGGERS = ['new_order', 'new_lead', 'new_signup', 'schedule', 'manual'] as const;
