@@ -262,7 +262,9 @@ export default function SiteBuilder() {
                 className="site-preview"
                 title={`Preview of ${site.name}`}
                 srcDoc={site.html}
-                sandbox=""
+                // Scripts, forms and navigation stay blocked; keeping the origin avoids
+                // opaque-context failures in browsers that probe navigator.serviceWorker.
+                sandbox="allow-same-origin"
               />
               <p className="tiny muted" style={{ margin: 0 }}>
                 The preview is sandboxed — scripts and external requests are blocked, so the downloaded file stays
