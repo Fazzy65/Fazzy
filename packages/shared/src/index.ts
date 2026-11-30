@@ -736,3 +736,104 @@ export type LedgerSummary = {
 
 /** Marketplace commission kept by the platform, in basis points (15%). */
 export const COMMISSION_BPS = 1500;
+
+/* ─────────────────────────── AI Automation Assistant ─────────────────────── */
+
+export const AUTOMATION_TRIGGERS = ['new_order', 'new_lead', 'new_signup', 'schedule', 'manual'] as const;
+export type AutomationTrigger = (typeof AUTOMATION_TRIGGERS)[number];
+
+export const AUTOMATION_TRIGGER_LABELS: Record<AutomationTrigger, string> = {
+  new_order: 'A new order comes in',
+  new_lead: 'A new enquiry or lead arrives',
+  new_signup: 'Someone signs up',
+  schedule: 'On a schedule',
+  manual: 'Only when I trigger it',
+};
+
+export const AUTOMATION_CHANNELS = ['email', 'whatsapp', 'slack', 'sheets', 'notion', 'webhook'] as const;
+export type AutomationChannel = (typeof AUTOMATION_CHANNELS)[number];
+
+export const AUTOMATION_CHANNEL_LABELS: Record<AutomationChannel, string> = {
+  email: 'Email',
+  whatsapp: 'WhatsApp',
+  slack: 'Slack',
+  sheets: 'Google Sheets',
+  notion: 'Notion',
+  webhook: 'A webhook / custom tool',
+};
+
+export const automationInputSchema = z.object({
+  goal: z
+    .string()
+    .trim()
+    .min(8, 'Describe the job you want to automate in a few more words.')
+    .max(200, 'Keep the goal under 200 characters.'),
+  trigger: z.enum(AUTOMATION_TRIGGERS),
+  channel: z.enum(AUTOMATION_CHANNELS),
+});
+
+export type AutomationInput = z.infer<typeof automationInputSchema>;
+
+export type AutomationStep = {
+  title: string;
+  detail: string;
+  minutes: number;
+};
+
+export type AutomationDoc = {
+  summary: string;
+  triggerLabel: string;
+  channelLabel: string;
+  steps: AutomationStep[];
+  safeguards: string[];
+  setupChecklist: string[];
+  weeklyMinutesSaved: number;
+};
+
+export type Automation = {
+  id: string;
+  goal: string;
+  trigger: AutomationTrigger;
+  channel: AutomationChannel;
+  active: boolean;
+  doc: AutomationDoc;
+  createdAt: string;
+};
+
+/* ──────────────────────────── Business Analytics ─────────────────────────── */
+
+export type AnalyticsCounts = {
+  sites: number;
+  products: number;
+  listings: number;
+  orders: number;
+  automations: number;
+  businessPlans: number;
+  contentPieces: number;
+  opportunityRuns: number;
+};
+
+export type AnalyticsUsageRow = {
+  featureKey: FeatureKey;
+  label: string;
+  used: number;
+  limit: number | null;
+};
+
+export type AnalyticsEvent = {
+  action: string;
+  label: string;
+  at: string;
+};
+
+export type AnalyticsSnapshot = {
+  counts: AnalyticsCounts;
+  money: {
+    currency: string;
+    earnedMinor: number;
+    spentMinor: number;
+    netMinor: number;
+  };
+  usage: AnalyticsUsageRow[];
+  timeline: AnalyticsEvent[];
+};
