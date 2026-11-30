@@ -16,6 +16,8 @@ import Content from './pages/Content';
 import SiteBuilder from './pages/SiteBuilder';
 import Products from './pages/Products';
 import Marketplace from './pages/Marketplace';
+import Automations from './pages/Automations';
+import Analytics from './pages/Analytics';
 import NotFound from './pages/NotFound';
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -66,6 +68,8 @@ export default function App() {
         <Route path="/app/sites" element={<SiteBuilder />} />
         <Route path="/app/products" element={<Products />} />
         <Route path="/app/marketplace" element={<Marketplace />} />
+        <Route path="/app/automations" element={<Automations />} />
+        <Route path="/app/analytics" element={<Analytics />} />
         <Route path="/app/settings" element={<Settings />} />
         <Route path="/app/pricing" element={<Pricing />} />
       </Route>

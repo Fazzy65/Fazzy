@@ -737,3 +737,115 @@ test('marketplace purchase splits a 15% commission and records both ledgers', as
   const buyerLedger = await app.inject({ method: 'GET', url: '/api/v1/ledger', headers: { cookie: buyer.cookie } });
   assert.equal(buyerLedger.json().ledger.netMinor, -4000, 'the buyer records the spend');
 });
+
+test('automation assistant builds a playbook, toggles it and enforces the plan limit', async () => {
+  const { cookie } = await signUp('automation-owner@moneva.test', 'Automation Owner', 'Automation Workspace');
+
+  const created = await app.inject({
+    method: 'POST',
+    url: '/api/v1/automations',
+    headers: { cookie },
+    payload: {
+      goal: 'Send a welcome email when a new lead fills in the form',
+      trigger: 'new_lead',
+      channel: 'email',
+    },
+  });
+  assert.equal(created.statusCode, 201);
+  const automation = created.json().automation;
+  assert.equal(automation.active, true);
+  assert.equal(automation.doc.channelLabel, 'Email');
+  assert.ok(automation.doc.steps.length >= 4, 'the playbook has concrete steps');
+  assert.ok(automation.doc.weeklyMinutesSaved > 0, 'the time saving is estimated');
+  assert.ok(automation.doc.safeguards.length >= 3, 'privacy and duplicate guards are included');
+
+  const overQuota = await app.inject({
+    method: 'POST',
+    url: '/api/v1/automations',
+    headers: { cookie },
+    payload: {
+      goal: 'Post a daily summary of new orders into Slack',
+      trigger: 'schedule',
+      channel: 'slack',
+    },
+  });
+  assert.equal(overQuota.statusCode, 402, 'the free plan includes a single automation');
+
+  const list = await app.inject({ method: 'GET', url: '/api/v1/automations', headers: { cookie } });
+  assert.equal(list.json().automations.length, 1);
+
+  const paused = await app.inject({
+    method: 'PATCH',
+    url: `/api/v1/automations/${automation.id}`,
+    headers: { cookie },
+    payload: { active: false },
+  });
+  assert.equal(paused.statusCode, 200);
+  assert.equal(paused.json().automation.active, false);
+
+  const other = await signUp('automation-other@moneva.test', 'Automation Other', 'Other Automation');
+  const crossOrg = await app.inject({
+    method: 'PATCH',
+    url: `/api/v1/automations/${automation.id}`,
+    headers: { cookie: other.cookie },
+    payload: { active: true },
+  });
+  assert.equal(crossOrg.statusCode, 404, 'automations stay scoped to their workspace');
+
+  const removed = await app.inject({
+    method: 'DELETE',
+    url: `/api/v1/automations/${automation.id}`,
+    headers: { cookie },
+  });
+  assert.equal(removed.statusCode, 204);
+
+  const empty = await app.inject({ method: 'GET', url: '/api/v1/automations', headers: { cookie } });
+  assert.equal(empty.json().automations.length, 0);
+});
+
+test('analytics summarises activity, money and plan usage for the workspace', async () => {
+  const { cookie } = await signUp('analytics-owner@moneva.test', 'Analytics Owner', 'Analytics Workspace');
+
+  await app.inject({
+    method: 'POST',
+    url: '/api/v1/products',
+    headers: { cookie },
+    payload: {
+      kind: 'checklist',
+      title: 'Launch Checklist',
+      topic: 'launch a service in one week',
+      audience: 'new founders',
+      tone: 'practical',
+      currency: 'GBP',
+      price: 9,
+    },
+  });
+  await app.inject({
+    method: 'POST',
+    url: '/api/v1/automations',
+    headers: { cookie },
+    payload: {
+      goal: 'Post a daily summary of new orders into Slack',
+      trigger: 'schedule',
+      channel: 'slack',
+    },
+  });
+
+  const res = await app.inject({ method: 'GET', url: '/api/v1/analytics', headers: { cookie } });
+  assert.equal(res.statusCode, 200);
+  const analytics = res.json().analytics;
+
+  assert.equal(analytics.counts.products, 1);
+  assert.equal(analytics.counts.automations, 1);
+  assert.equal(analytics.counts.orders, 0);
+  assert.equal(analytics.money.netMinor, 0);
+  assert.equal(analytics.money.currency, 'GBP');
+
+  const generations = analytics.usage.find((row: { featureKey: string }) => row.featureKey === 'ai_generations');
+  assert.ok(generations, 'usage reports the AI generation meter');
+  assert.equal(generations.limit, 10, 'the free plan quota is reported');
+  assert.ok(generations.used >= 2, 'generations are counted');
+
+  assert.ok(analytics.timeline.length >= 2, 'the audit trail is summarised');
+  assert.ok(analytics.timeline[0].label.length > 0, 'events have a readable label');
+});
