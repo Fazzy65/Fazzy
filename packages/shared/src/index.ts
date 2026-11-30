@@ -1,0 +1,326 @@
+import { z } from 'zod';
+
+/* ────────────────────────────── Roles & permissions ────────────────────────── */
+
+export const ROLES = ['owner', 'admin', 'editor', 'viewer'] as const;
+export type Role = (typeof ROLES)[number];
+
+export const PERMISSIONS = [
+  'org.read',
+  'org.update',
+  'org.delete',
+  'member.invite',
+  'member.remove',
+  'member.role.update',
+  'billing.read',
+  'billing.manage',
+  'content.read',
+  'content.write',
+  'ai.generate',
+  'marketplace.sell',
+  'analytics.read',
+  'platform.admin',
+] as const;
+export type Permission = (typeof PERMISSIONS)[number];
+
+export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+  owner: PERMISSIONS,
+  admin: [
+    'org.read',
+    'org.update',
+    'member.invite',
+    'member.remove',
+    'billing.read',
+    'content.read',
+    'content.write',
+    'ai.generate',
+    'marketplace.sell',
+    'analytics.read',
+  ],
+  editor: ['org.read', 'content.read', 'content.write', 'ai.generate', 'marketplace.sell', 'analytics.read'],
+  viewer: ['org.read', 'content.read', 'analytics.read'],
+};
+
+export function can(role: Role, permission: Permission): boolean {
+  return ROLE_PERMISSIONS[role].includes(permission);
+}
+
+export const ROLE_LABELS: Record<Role, string> = {
+  owner: 'Owner',
+  admin: 'Admin',
+  editor: 'Editor',
+  viewer: 'Viewer',
+};
+
+/* ─────────────────────────────── Plans & quotas ────────────────────────────── */
+
+export const FEATURE_KEYS = [
+  'ai_generations',
+  'websites',
+  'digital_products',
+  'automations',
+  'marketplace_listings',
+  'team_seats',
+] as const;
+export type FeatureKey = (typeof FEATURE_KEYS)[number];
+
+export const FEATURE_LABELS: Record<FeatureKey, string> = {
+  ai_generations: 'AI generations / month',
+  websites: 'Websites',
+  digital_products: 'Digital products',
+  automations: 'Automations',
+  marketplace_listings: 'Marketplace listings',
+  team_seats: 'Team seats',
+};
+
+export type PlanQuotas = Record<FeatureKey, number>;
+
+export type Plan = {
+  code: string;
+  name: string;
+  priceMonthMinor: number;
+  priceYearMinor: number;
+  currency: string;
+  tagline: string;
+  features: string[];
+  quotas: PlanQuotas;
+};
+
+export const FREE_PLAN_CODE = 'free';
+
+export const PLANS: readonly Plan[] = [
+  {
+    code: 'free',
+    name: 'Free',
+    priceMonthMinor: 0,
+    priceYearMinor: 0,
+    currency: 'GBP',
+    tagline: 'Validate an idea and ship your first product at zero cost.',
+    features: ['10 AI generations / month', '1 website', '3 digital products', '1 automation', 'Community support'],
+    quotas: { ai_generations: 10, websites: 1, digital_products: 3, automations: 1, marketplace_listings: 1, team_seats: 1 },
+  },
+  {
+    code: 'starter',
+    name: 'Starter',
+    priceMonthMinor: 900,
+    priceYearMinor: 9000,
+    currency: 'GBP',
+    tagline: 'For solo founders turning a first idea into revenue.',
+    features: ['200 AI generations / month', '5 websites', '25 digital products', '10 automations', '3 team seats'],
+    quotas: { ai_generations: 200, websites: 5, digital_products: 25, automations: 10, marketplace_listings: 25, team_seats: 3 },
+  },
+  {
+    code: 'pro',
+    name: 'Pro',
+    priceMonthMinor: 2900,
+    priceYearMinor: 29000,
+    currency: 'GBP',
+    tagline: 'For creators and freelancers running a real business.',
+    features: ['1,000 AI generations / month', '25 websites', '100 digital products', '50 automations', '10 team seats'],
+    quotas: { ai_generations: 1000, websites: 25, digital_products: 100, automations: 50, marketplace_listings: 100, team_seats: 10 },
+  },
+  {
+    code: 'business',
+    name: 'Business',
+    priceMonthMinor: 9900,
+    priceYearMinor: 99000,
+    currency: 'GBP',
+    tagline: 'For established teams and agencies operating at scale.',
+    features: ['5,000 AI generations / month', '100 websites', '500 digital products', '250 automations', '50 team seats'],
+    quotas: { ai_generations: 5000, websites: 100, digital_products: 500, automations: 250, marketplace_listings: 500, team_seats: 50 },
+  },
+] as const;
+
+export function getPlan(code: string): Plan | null {
+  return PLANS.find((plan) => plan.code === code) ?? null;
+}
+
+/* ──────────────────────────────── Validation ──────────────────────────────── */
+
+const emailField = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(5, 'Enter your email address')
+  .max(254)
+  .regex(/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/, 'Enter a valid email address');
+
+const passwordField = z.string().min(10, 'Use at least 10 characters').max(200, 'That password is too long');
+const nameField = z.string().trim().min(2, 'Enter at least 2 characters').max(80, 'Keep this under 80 characters');
+const currencyField = z.enum(['GBP', 'USD', 'EUR']);
+const uuidField = z
+  .string()
+  .trim()
+  .regex(/^[0-9a-fA-F-]{16,64}$/, 'Invalid identifier');
+
+export const signUpSchema = z.object({
+  name: nameField,
+  email: emailField,
+  password: passwordField,
+  workspaceName: z.string().trim().min(2).max(80).optional(),
+});
+export type SignUpInput = z.infer<typeof signUpSchema>;
+
+export const signInSchema = z.object({
+  email: emailField,
+  password: z.string().min(1, 'Enter your password').max(200),
+});
+export type SignInInput = z.infer<typeof signInSchema>;
+
+export const supabaseExchangeSchema = z.object({
+  accessToken: z.string().min(20, 'Missing Supabase access token').max(8000),
+});
+
+export const experienceLevels = ['beginner', 'intermediate', 'advanced', 'expert'] as const;
+export type ExperienceLevel = (typeof experienceLevels)[number];
+
+export const updateProfileSchema = z.object({
+  name: nameField.optional(),
+  headline: z.string().trim().max(120).optional(),
+  bio: z.string().trim().max(600).optional(),
+  country: z.string().trim().length(2, 'Use a 2-letter country code').toUpperCase().optional(),
+  experienceLevel: z.enum(experienceLevels).optional(),
+  goals: z.array(z.string().trim().min(1).max(60)).max(12).optional(),
+  skills: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+});
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
+export const onboardingSchema = z.object({
+  headline: z.string().trim().max(120).optional(),
+  experienceLevel: z.enum(experienceLevels).optional(),
+  goals: z.array(z.string().trim().min(1).max(60)).max(12).optional(),
+  skills: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+  workspaceName: z.string().trim().min(2).max(80).optional(),
+  currency: currencyField.optional(),
+});
+export type OnboardingInput = z.infer<typeof onboardingSchema>;
+
+export const createOrgSchema = z.object({
+  name: nameField,
+  currency: currencyField.default('GBP'),
+});
+export type CreateOrgInput = z.infer<typeof createOrgSchema>;
+
+export const updateOrgSchema = z.object({
+  name: nameField.optional(),
+  currency: currencyField.optional(),
+});
+export type UpdateOrgInput = z.infer<typeof updateOrgSchema>;
+
+export const inviteMemberSchema = z.object({
+  email: emailField,
+  role: z.enum(['admin', 'editor', 'viewer']).default('editor'),
+});
+export type InviteMemberInput = z.infer<typeof inviteMemberSchema>;
+
+export const updateMemberRoleSchema = z.object({
+  role: z.enum(ROLES),
+});
+
+export const setActiveOrgSchema = z.object({ orgId: uuidField });
+
+export const deleteAccountSchema = z.object({
+  confirm: z.literal('DELETE'),
+});
+
+/* ────────────────────────────── API payload types ─────────────────────────── */
+
+export type AuthMode = 'local' | 'supabase' | 'both';
+
+export type PublicUser = {
+  id: string;
+  email: string;
+  name: string;
+  avatarUrl: string | null;
+  platformRole: string;
+  createdAt: string;
+};
+
+export type ProfileSummary = {
+  headline: string | null;
+  bio: string | null;
+  country: string | null;
+  experienceLevel: ExperienceLevel | null;
+  goals: string[];
+  skills: string[];
+  onboardingStep: number;
+  onboardingCompletedAt: string | null;
+  completion: number;
+};
+
+export type OrgSummary = {
+  id: string;
+  name: string;
+  slug: string;
+  role: Role;
+  planCode: string;
+  currency: string;
+};
+
+export type Entitlement = {
+  featureKey: FeatureKey;
+  limit: number;
+  used: number;
+  periodStart: string;
+  periodEnd: string;
+};
+
+export type SessionPayload = {
+  user: PublicUser;
+  profile: ProfileSummary;
+  orgs: OrgSummary[];
+  activeOrgId: string | null;
+  activeRole: Role | null;
+  permissions: Permission[];
+  plan: Plan | null;
+  entitlements: Entitlement[];
+};
+
+export type SessionEnvelope = {
+  authenticated: boolean;
+  authMode: AuthMode;
+  session: SessionPayload | null;
+};
+
+export type ActivityItem = {
+  id: string;
+  action: string;
+  entityType: string | null;
+  actorName: string | null;
+  createdAt: string;
+};
+
+export type TeamMember = {
+  userId: string;
+  name: string;
+  email: string;
+  role: Role;
+  status: string;
+  joinedAt: string;
+};
+
+export type DashboardPayload = {
+  org: OrgSummary;
+  plan: Plan | null;
+  usage: Array<Entitlement & { label: string }>;
+  profileCompletion: number;
+  activity: ActivityItem[];
+  team: { total: number; members: TeamMember[] };
+  stats: { websites: number; products: number; automations: number; listings: number; generationsUsed: number };
+  nextSteps: Array<{ id: string; title: string; description: string; phase: string }>;
+};
+
+export type MetaPayload = {
+  name: string;
+  version: string;
+  phase: string;
+  authMode: AuthMode;
+  supabaseConfigured: boolean;
+  aiProviderConfigured: boolean;
+  plans: readonly Plan[];
+  modules: Array<{ key: string; name: string; phase: string; status: 'shipped' | 'planned' }>;
+};
+
+export type ApiErrorPayload = {
+  error: { code: string; message: string; details?: unknown };
+};
