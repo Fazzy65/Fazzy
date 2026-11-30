@@ -125,6 +125,26 @@
   text-decoration: underline;
 }
 
+.site-preview {
+  width: 100%;
+  height: 560px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.site-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+@media (max-width: 560px) {
+  .site-preview {
+    height: 420px;
+  }
+}
+
 @media (max-width: 560px) {
   .price-row,
   .match-stats {

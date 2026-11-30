@@ -74,7 +74,7 @@ const MODULES: ModuleCard[] = [
     icon: '◧',
     copy: 'Generate, preview, edit and export mobile-ready sites and app shells.',
     phase: 'Phase 4',
-    status: 'later',
+    status: 'live',
   },
   {
     key: 'products',
