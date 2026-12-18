@@ -175,5 +175,6 @@ export function registerClipRoutes(api: FastifyInstance, db: Database): void {
       'video/mp4',
       download ? { downloadName: asciiDownloadName(clip.title, 'fazzy-clip') } : {},
     );
+    return reply;
   });
 }

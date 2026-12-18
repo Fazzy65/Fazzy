@@ -328,6 +328,7 @@ export function registerProjectRoutes(api: FastifyInstance, db: Database, queue:
     }
     const contentType = project.status ? mimeForExt(project.file_path) : 'video/mp4';
     await sendFileRange(request, reply, project.file_path, contentType);
+    return reply;
   });
 
   /* ── Rename a project ──────────────────────────────────────────────── */
