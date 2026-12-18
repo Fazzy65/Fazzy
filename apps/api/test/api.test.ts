@@ -222,7 +222,10 @@ test(
     assert.match(String(file.headers['content-type']), /video\/mp4/);
     const buf = file.rawPayload;
     clipSize = buf.length;
-    assert.ok(clipSize > 4096, 'rendered clip has real content');
+    assert.ok(
+      clipSize > 4096,
+      `rendered clip has real content (bytes=${clipSize}, bodyLen=${String(file.body).length}, content-length=${String(file.headers['content-length'])}, status=${file.statusCode})`,
+    );
     assert.equal(buf.subarray(4, 8).toString('ascii'), 'ftyp', 'MP4 container signature');
 
     const probePath = join(scratch, 'downloaded-clip.mp4');

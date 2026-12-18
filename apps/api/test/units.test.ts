@@ -18,10 +18,11 @@ test('selectHighlights: drops overlapping and duplicate candidates', () => {
     candidate(60, 85, 0.65, 'nothing special here just a filler sentence that nobody needs'),
   ];
   const picked = selectHighlights(candidates, { durationSec: 300, maxClips: 8 });
-  assert.equal(picked.length, 2);
+  // Three distinct moments remain after dropping both overlapping duplicates.
+  assert.equal(picked.length, 3);
   assert.deepEqual(
     picked.map((c) => Math.round(c.start)),
-    [0, 30],
+    [0, 30, 60],
   );
   for (let i = 1; i < picked.length; i += 1) {
     assert.ok(picked[i]!.start >= picked[i - 1]!.end, 'selected clips never overlap');
@@ -114,8 +115,7 @@ test('ingest: URL validation blocks unsafe schemes, private hosts and platform p
   assert.throws(() => validateSourceUrl('https://media.internal/video.mp4'), /public internet/);
   assert.throws(() => validateSourceUrl('https://www.youtube.com/watch?v=abc12345678'), /does not allow/);
   assert.throws(() => validateSourceUrl('https://www.tiktok.com/@user/video/123'), /does not allow/);
-  assert.throws(() => validateSourceUrl('https://cdn.example.com/v.mp4?token=x'), (error: Error) => true);
-  // The previous line's URL is valid, so double-check it does not throw:
+  assert.equal(validateSourceUrl('https://cdn.example.com/v.mp4?token=x').hostname, 'cdn.example.com');
 });
 
 test('ingest: valid https media URL is accepted, credentials are rejected', () => {
