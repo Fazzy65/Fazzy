@@ -23,9 +23,20 @@ async function readError(response: Response): Promise<ApiFailure> {
   let code = 'request_failed';
   let message = `Request failed (${response.status}). Please try again.`;
   try {
-    const data = (await response.json()) as { error?: { code?: string; message?: string } };
-    if (data?.error?.message) message = data.error.message;
-    if (data?.error?.code) code = data.error.code;
+    // Accept both the app envelope `{ error: { code, message } }` and flat
+    // Fastify-style error bodies so the owner always sees a useful reason.
+    const data = (await response.json()) as {
+      error?: { code?: string; message?: string } | string;
+      code?: string;
+      message?: string;
+    };
+    if (data && typeof data.error === 'object' && data.error !== null) {
+      if (data.error.message) message = data.error.message;
+      if (data.error.code) code = data.error.code;
+    } else {
+      if (typeof data?.message === 'string' && data.message) message = data.message;
+      if (typeof data?.code === 'string' && data.code) code = data.code;
+    }
   } catch {
     /* non-JSON error body */
   }

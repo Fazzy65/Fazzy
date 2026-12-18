@@ -82,29 +82,8 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
     return payload;
   });
 
-  await app.register(
-    async (api) => {
-      await api.register(fastifyMultipart, {
-        limits: {
-          fileSize: config.maxUploadMb * 1024 * 1024,
-          files: 1,
-          fields: 10,
-          parts: 12,
-        },
-        throwFileSizeLimit: true,
-      });
-
-      registerAuthRoutes(api, db);
-
-      await api.register(async (secured) => {
-        secured.addHook('preHandler', requireAuth(db));
-        registerProjectRoutes(secured, db, queue);
-        registerClipRoutes(secured, db);
-      });
-    },
-    { prefix: '/api' },
-  );
-
+  // Error handler must be set BEFORE encapsulated plugins are registered: child
+  // contexts inherit the handler from their parent realm at registration time.
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ApiError) {
       return reply.code(error.status).send({
@@ -132,6 +111,29 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
       error: { code: 'internal_error', message: 'Something went wrong on the server. Please try again.' },
     });
   });
+
+  await app.register(
+    async (api) => {
+      await api.register(fastifyMultipart, {
+        limits: {
+          fileSize: config.maxUploadMb * 1024 * 1024,
+          files: 1,
+          fields: 10,
+          parts: 12,
+        },
+        throwFileSizeLimit: true,
+      });
+
+      registerAuthRoutes(api, db);
+
+      await api.register(async (secured) => {
+        secured.addHook('preHandler', requireAuth(db));
+        registerProjectRoutes(secured, db, queue);
+        registerClipRoutes(secured, db);
+      });
+    },
+    { prefix: '/api' },
+  );
 
   app.setNotFoundHandler(async (request, reply) => {
     if (isApiPath(request.url)) {

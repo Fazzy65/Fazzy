@@ -116,6 +116,9 @@ test('owner-only auth: private session, wrong password rejected, login sets cook
 
   const bad = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { password: 'wrong-password' } });
   assert.equal(bad.statusCode, 401);
+  const badBody = bad.json() as { error?: { code?: string; message?: string } };
+  assert.equal(badBody.error?.code, 'invalid_credentials', 'errors use the app envelope inside /api');
+  assert.match(badBody.error?.message ?? '', /Incorrect password/, 'owner sees the real reason');
 
   const good = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { password: 'fazzy-e2e-owner-pass-123' } });
   assert.equal(good.statusCode, 200);
