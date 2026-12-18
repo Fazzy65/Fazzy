@@ -429,7 +429,7 @@ export function registerProjectRoutes(api: FastifyInstance, db: Database, queue:
     reply.header('content-type', 'application/zip');
     reply.header('content-disposition', `attachment; filename="${slug}-clips.zip"`);
     reply.header('cache-control', 'private, no-store');
-    reply.send(zip.outputStream);
+    return reply.send(zip.outputStream);
   });
 }
 
