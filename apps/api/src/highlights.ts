@@ -1,4 +1,4 @@
-import type { TranscriptSegment, TranscriptWord } from './ai.js';
+import type { TranscriptionSegment, WordStamp } from './ai.js';
 
 export interface EnergyProfile {
   windowSec: number;
@@ -10,7 +10,7 @@ export interface Sentence {
   start: number;
   end: number;
   text: string;
-  words: TranscriptWord[];
+  words: WordStamp[];
 }
 
 export interface EnergyBlock {
@@ -52,7 +52,7 @@ function joinWords(words: string[]): string {
   return out.replace(/\s+/g, ' ').trim();
 }
 
-function segmentWords(segment: TranscriptSegment): TranscriptWord[] {
+function segmentWords(segment: TranscriptionSegment): WordStamp[] {
   if (segment.words && segment.words.length > 0) {
     return segment.words
       .map((w) => ({ ...w, word: w.word.trim() }))
@@ -62,7 +62,7 @@ function segmentWords(segment: TranscriptSegment): TranscriptWord[] {
   if (tokens.length === 0) return [];
   const totalChars = tokens.reduce((sum, t) => sum + t.length + 1, 0);
   const span = Math.max(0.1, segment.end - segment.start);
-  const words: TranscriptWord[] = [];
+  const words: WordStamp[] = [];
   let cursor = segment.start;
   for (const token of tokens) {
     const share = ((token.length + 1) / totalChars) * span;
@@ -77,16 +77,16 @@ function segmentWords(segment: TranscriptSegment): TranscriptWord[] {
  * length. Every sentence boundary falls on a word boundary, so clips never cut
  * a word in half.
  */
-export function buildSentences(segments: TranscriptSegment[], options: { maxSentenceSec?: number } = {}): Sentence[] {
+export function buildSentences(segments: TranscriptionSegment[], options: { maxSentenceSec?: number } = {}): Sentence[] {
   const maxSentenceSec = options.maxSentenceSec ?? 12;
-  const words: TranscriptWord[] = [];
+  const words: WordStamp[] = [];
   for (const segment of [...segments].sort((a, b) => a.start - b.start)) {
     words.push(...segmentWords(segment));
   }
   if (words.length === 0) return [];
 
   const sentences: Sentence[] = [];
-  let current: TranscriptWord[] = [];
+  let current: WordStamp[] = [];
 
   const flush = () => {
     if (current.length === 0) return;

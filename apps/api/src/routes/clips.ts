@@ -95,7 +95,7 @@ export function registerClipRoutes(api: FastifyInstance, db: Database): void {
     const { id } = request.params as { id: string };
     const clip = await loadClip(db, id);
     if (!clip) throw new ApiError(404, 'not_found', 'That clip does not exist.');
-    return { clip: toClip(clip) };
+    return { clip: toClip({ ...clip }) };
   });
 
   /* ── Rename / edit metadata ────────────────────────────────────────── */
@@ -141,7 +141,7 @@ export function registerClipRoutes(api: FastifyInstance, db: Database): void {
     params.push(id);
     await db.run(`UPDATE clips SET ${updates.join(', ')} WHERE id = ?`, params);
     const updated = await loadClip(db, id);
-    return { clip: toClip(updated ?? {}) };
+    return { clip: toClip({ ...(updated ?? {}) }) };
   });
 
   /* ── Delete a clip and its rendered file ───────────────────────────── */

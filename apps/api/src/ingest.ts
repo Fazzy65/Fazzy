@@ -2,6 +2,7 @@ import { createWriteStream } from 'node:fs';
 import { stat, rename as fsRename, unlink } from 'node:fs/promises';
 import { lookup } from 'node:dns/promises';
 import { request as httpsRequest } from 'node:https';
+import type { LookupAddress } from 'node:dns';
 import type { LookupFunction } from 'node:net';
 import { ApiError } from './http.js';
 
@@ -97,13 +98,13 @@ export async function resolvePublicHost(hostname: string): Promise<string> {
     }
     return hostname;
   }
-  let records: Awaited<ReturnType<typeof lookup>>;
+  let records: LookupAddress[];
   try {
     records = await lookup(hostname, { all: true, verbatim: true });
   } catch {
     throw new ApiError(422, 'dns_failed', `Could not resolve ${hostname}. Check the link and try again.`);
   }
-  const list = Array.isArray(records) ? records : [{ address: (records as { address: string }).address, family: 4 }];
+  const list = records;
   if (list.length === 0) {
     throw new ApiError(422, 'dns_failed', `Could not resolve ${hostname}.`);
   }

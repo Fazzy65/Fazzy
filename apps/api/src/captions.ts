@@ -1,4 +1,4 @@
-import type { TranscriptWord } from './ai.js';
+import type { WordStamp } from './ai.js';
 
 export interface CaptionCueWord {
   text: string;
@@ -32,13 +32,13 @@ function cleanWord(raw: string): string {
   return raw.replace(/\s+/g, ' ').trim();
 }
 
-function charCount(words: TranscriptWord[]): number {
+function charCount(words: WordStamp[]): number {
   return words.reduce((sum, w) => sum + cleanWord(w.word).length + 1, 0);
 }
 
 /** Groups word timestamps into short caption lines inside [clipStart, clipEnd]. */
 export function buildCaptionCues(
-  words: TranscriptWord[],
+  words: WordStamp[],
   clipStart: number,
   clipEnd: number,
   options: { maxWordsPerLine?: number; maxCharsPerLine?: number } = {},
@@ -58,7 +58,7 @@ export function buildCaptionCues(
     .filter((w) => w.end > w.start);
 
   const cues: CaptionCue[] = [];
-  let line: TranscriptWord[] = [];
+  let line: WordStamp[] = [];
   const flush = () => {
     if (line.length === 0) return;
     const first = line[0];

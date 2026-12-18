@@ -4,7 +4,7 @@ import { readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { config } from './config.js';
 import type { Database } from './db.js';
-import { aiEnabled, chatJson, transcribeAudio, type TranscriptResult, type TranscriptWord } from './ai.js';
+import { aiEnabled, chatJson, transcribeAudio, type TranscriptResult, type WordStamp } from './ai.js';
 import { buildAss, buildCaptionCues, buildCuesFromTextSegments, type CaptionCue } from './captions.js';
 import {
   analyzeAudio,
@@ -330,7 +330,7 @@ export async function processProject(options: ProcessOptions): Promise<void> {
     /* ── 4. Highlight detection + adaptive selection ───────────────────── */
     await event('Finding highlights', 48, 'Looking for the strongest self-contained moments');
     const sentences: Sentence[] = transcript ? buildSentences(transcript.segments) : [];
-    const allWords: TranscriptWord[] = transcript?.words ?? [];
+    const allWords: WordStamp[] = transcript?.words ?? [];
     const blocks: EnergyBlock[] = profile ? buildEnergyBlocks(profile) : [];
     let highlightGenerator: 'ai' | 'local' = 'local';
     let selected: Candidate[] = [];
