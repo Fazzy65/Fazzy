@@ -261,7 +261,13 @@ test(
     assert.equal(zip.headers['content-type'], 'application/zip');
     const zipBuf = zip.rawPayload;
     assert.equal(zipBuf.subarray(0, 2).toString('ascii'), 'PK', 'ZIP signature');
-    assert.ok(zipBuf.length > clipSize, 'ZIP contains the rendered clip bytes');
+    // Deflate compresses entries, so verify the archive structure instead of raw bytes:
+    // End-of-central-directory -> central directory header -> uncompressed entry size.
+    const eocd = zipBuf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+    assert.ok(eocd > 0, 'ZIP has an end-of-central-directory record');
+    assert.equal(zipBuf.readUInt16LE(eocd + 10), 1, 'ZIP holds exactly one clip entry');
+    const centralOffset = zipBuf.readUInt32LE(eocd + 16);
+    assert.equal(zipBuf.readUInt32LE(centralOffset + 24), clipSize, 'ZIP entry stores the full rendered clip');
 
     /* Library + dashboard reflect real data */
     const library = await app.inject({ method: 'GET', url: '/api/clips', headers: { cookie } });
